@@ -22,6 +22,14 @@
 }
 button.playing{background:#17574b;color:white}
 #playback:not(:empty){position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#173f38;color:white;border-radius:15px;padding:9px 16px;z-index:5;pointer-events:none}
+.turn{margin:10px 0;padding:8px 12px;background:#eff5ee;border-radius:14px;width:94%}
+.turn.t1{background:#fcf0dc;margin-left:auto}.turn.active{outline:2px solid #25806a}
+.turn button{display:flex;text-align:left;width:100%;gap:10px;align-items:baseline;font-size:18px;font-weight:500;line-height:1.7;padding:3px 0;background:transparent;border:none}
+.turn button.playing{color:#b04025}.turn b{font-size:13px;color:#845233}
+.reading,.meaning{display:none;color:#456255;font-size:15px;padding-left:20px}
+.kana .reading,.english .meaning{display:block}.modes,.controls{margin:12px 0}
+.modes button{font-size:14px;padding:9px;flex:auto}.choice{width:100%;margin-bottom:8px;text-align:left}
+.roleBox{margin-top:12px}.roleBox .reading{display:block}.roleBox .turn{width:100%}
 </style>
 <header><strong><i>日</i> Hibi <small> / Everyday Japanese</small></strong><nav id="nav"></nav></header><main><div id="notice"></div><div id="app"></div><div id="playback" role="status"></div></main>
 <script>
@@ -211,12 +219,13 @@ function stamp(key){
 }
 function dataOnly(state){
  const {i,words,done,notes,tests,days,updated}=state
- return {i,words,done,notes,tests,days,updated}
+ return {i,words,done,notes,tests,days,updated,...(state.conversation?{conversation:state.conversation}:{})}
 }
 function validData(x){
  const num=n=>Number.isSafeInteger(n)&&n>=0
  const dict=(v,re,check)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.entries(v).every(([k,b])=>re.test(k)&&check(b))
  const bool=v=>typeof v==='boolean'
+ if(x.conversation&&!dict(x.conversation,/^\d{1,2}$/,v=>dict(v,/^(listen|a|b)$/,n=>num(n)&&n<=2)))return false
  return num(x.i)&&x.i<36&&
  dict(x.updated,/^(i|words\d+|done\d+|notesw?\d+|tests\d+\.(score|listen|speak|write))$/,num)&&
  dict(x.words,/^\d{1,3}$/,v=>num(v.level)&&num(v.next)&&num(v.lapses??0))&&Object.keys(x.words).every(k=>Number(k)<288)&&
@@ -226,6 +235,10 @@ function validData(x){
 }
 function mergeProgress(local,remote,base={}){
  const out=structuredClone(remote)
+ for(const [id,scores] of Object.entries(local.conversation||{})){
+  const entry=(out.conversation??={})[id]??={}
+  for(const [key,value] of Object.entries(scores))entry[key]=Math.max(entry[key]??0,value)
+ }
  function newer(key){return (local.updated[key]||0)>(remote.updated[key]||0)}
  if(newer('i')||(!remote.updated.i&&!remote.i))out.i=local.i
  for(const group of ['done','words','notes']){
@@ -394,10 +407,12 @@ function schedule(v,ok,now){
 const all=lessons.flatMap(l=>l.words),count=()=>Object.values(s.done).filter(Boolean).length
 const btn=(label,action,c='')=>`<button class="${c}" onclick="${action}">${label}</button>`
 function show(n=0){
+ stopTrack()
  if(page===4&&n!==4&&token)queueSync(500)
  page=n
  $('nav').innerHTML=[5,0,2,1,3].map(j=>btn(['Lesson','Course','Review','Progress','','Today'][j],'show('+j+')',j===n||n===4&&j===2?'on':'')).join('')
  $('app').innerHTML=[lesson,course,review,progressPage,quiz,dashboard,syncPanel][n]()
+ if(n===0&&document.head)loadScene(s.i)
  window.scrollTo(0,0)
  if(n===4&&q.length)$('answer').focus()
 }
@@ -426,6 +441,10 @@ function dashboard(){
  </section><section><em>Study plan · ${count()}/36</em><h2>${lessons[i].title}</h2><p>${lessons[i].write}</p>
  ${btn('Go to lesson','go('+i+')')} ${focus.length?btn('Weak words · '+Math.min(8,focus.length),'start(-2)'):''}
  </section></div>
+ <section><em>Conversation practice</em><h2>${lessons[i].title}</h2>
+ <p>Listen for two details without the script, then take one side of the conversation.</p>
+ <div class="row">${btn('Listening test','openPractice('+i+',1)','go')} ${btn('Role-play','openPractice('+i+',0)')}</div>
+ <small>${completedScenes('listen')}/36 perfect listening checks · ${completedScenes('a')+completedScenes('b')}/72 roles practised</small></section>
  <section><details style="border:0;padding:0"><summary>Install Hibi on your phone</summary>
  <p>On iPhone, open in Safari, tap Share, then Add to Home Screen. On Android, open in Chrome and select Install app or Add to Home screen from the menu.</p>
  <p>Open the installed app once online. Use Sync devices to connect your study history. Audio may need a connection.</p></details>
@@ -452,58 +471,199 @@ setInterval(refreshToday,60000)
 function go(i){s.i=i;stamp('i');save();show()}
 const art=`<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="253" cy="96" r="71" fill="#e86342"/><path fill="#83a89a" d="M0 220L160 57 340 220"/><path fill="#fffae9" d="M103 115L160 57 220 111 181 96 171 115 147 98 130 113 131 100Z"/><path fill="#428072" d="M0 220Q90 132 190 155T400 100V220"/><path fill="#164e45" d="M0 220Q125 218 235 173T400 157V220"/><path stroke="#164e45" stroke-width="8" d="M290 186l4 -102m55 88l-5 -88m-69 21h87m-98 -29q55 12 110 0"/><path stroke="#fff5de" stroke-width="5" stroke-linecap="round" d="M45 76h60m-31 -10h45m156 -26h66"/></svg>`
 function weekInfo(w){let tier=Math.floor(w/3);return `Speak for ${[1,2,3,5][tier]} min · Write ${[50,100,160,240][tier]} Japanese characters`}
-const kana=`おしごとはなんですか。 かいしゃいんです。あなたは？
-どこからきましたか。 とうきょうからきました。いまはおおさかにすんでいます。
-なにがすきですか。 えいががすきです。おんがくもすきです。
-まいあさなんじにおきますか。 しちじにおきます。はちじにしごとにいきます。
-あさごはんはどこでたべますか。 いえでたべます。コーヒーはのみません。
-きのうはなにをしましたか。 すこしべんきょうしました。そとにはでませんでした。
-えきはどこですか。 ぎんこうのみぎにあります。
-えきまであるいてどのくらいかかりますか。 じゅっぷんぐらいです。バスでもいけますよ。
-これはいくらですか。 ごひゃくえんです。じゃ、それをふたつください。
-あしたいっしょにえいがをみませんか。 いいですね。いきましょう。
-どようびはどうですか。 どようびはちょっと…。にちようびならだいじょうぶです。
-どこでまちあわせますか。 えきのまえでまってください。すぐいきます。
-まずなにをしますか。 やさいをあらって、きって、なべにいれます。
-いまなにしてる？ そうじしてる。ちょっとてつだってくれる？
-ここにおいてもいいですか。 はい。でも、ドアのまえにはおかないでください。
-ほっかいどうにいったことある？ うん、いちどいったよ。ゆきがすごかった。
-やすみはどうだった？ しゃしんをとったり、およいだりしたよ。たのしかった。
-えきについたら、もうでんしゃがでてたんだ。 それで、どうしたの？
-どんなかばんですか。 きのうかったくろいかばんです。なかにさいふがはいっています。
-かぎがみつからないんです。どうすればいいですか。 うけつけできいてみてください。
-きょうとりにいったほうがいいですか。 いそがなくてもいいですよ。あしたでもだいじょうぶです。
-もうしりょうをおくりましたか。 まだおくっていません。いま、かくにんしています。
-でんしゃがとまったので、すこしおくれそうです。 わかりました。きをつけてきてください。
-きんようびまでにできますか。 げつようびまでなら、かならずだせます。
-どっちのまちがすみやすい？ こっちのほうがしずかだし、やちんもやすいよ。
-えきのちかくがいいとおもう？ うん、べんりだし、みせもおおいしね。
-たしかにべんりだけど、よるはうるさいかもしれないね。 じゃあ、よるにもいってみよう。
-げんきがなさそうだけど、どうしたの？ さいきんあまりねむれなくて…。
-ごめん、やくそくはあしただとおもってた。 そうだったんだ。ずっとまってたよ。
-つぎからはやめにれんらくしてもらえる？ うん、そうするね。まってくれてありがとう。
-えきまえにあたらしいみせができるそうですよ。 いつあくって？
-さいきん、ひとがふえてきたね。 うん、まえよりにぎやかになったね。
-やちんがあがったら、どうする？ もっとやすいところにひっこすかもしれない。
-にほんごがはなせるようになったね。 まいにちすこしでもはなすようにしてるんだ。
-いそがしくてもつづけたい？ うん、もっとしぜんにはなすためにれんしゅうしたい。
-これからどうするつもり？ しゅうにいちど、ともだちとにほんごではなすことにしたよ。`.split('\n')
+const scenes=[
+{"turns": [["はじめまして。田中です。", "はじめまして。たなかです。", "Nice to meet you. I’m Tanaka."], ["鈴木です。よろしくお願いします。", "すずきです。よろしくおねがいします。", "I’m Suzuki. Pleased to meet you."], ["鈴木さんもこの近くに住んでいますか。", "すずきさんもこのちかくにすんでいますか。", "Do you live nearby too?"], ["はい。駅の近くです。", "はい。えきのちかくです。", "Yes, near the station."], ["お仕事は何ですか。", "おしごとはなんですか。", "What do you do?"], ["会社員です。田中さんは？", "かいしゃいんです。たなかさんは？", "I work for a company. And you?"], ["大学生です。駅のカフェで働いています。", "だいがくせいです。えきのかふぇではたらいています。", "I’m a university student. I work at the station café."], ["そうですか。じゃあ、今度コーヒーを飲みに行きますね。", "そうですか。じゃあ、こんどこーひーをのみにいきますね。", "Really? I’ll come by for coffee sometime."]], "checks": [["Where does Suzuki live?", "Near the station", "On campus", "Near the airport", "4"], ["Where does Tanaka work?", "A café", "A bank", "A bookstore", "7"]]},
+{"turns": [["どこから来ましたか。", "どこからきましたか。", "Where are you from?"], ["東京から来ました。今は大阪に住んでいます。", "とうきょうからきました。いまはおおさかにすんでいます。", "I’m from Tokyo. I live in Osaka now."], ["大阪のどこですか。", "おおさかのどこですか。", "Where in Osaka?"], ["大阪城の近くです。", "おおさかじょうのちかくです。", "Near Osaka Castle."], ["いいですね。家からお城が見えますか。", "いいですね。いえからおしろがみえますか。", "Nice. Can you see the castle from home?"], ["いいえ。でも、歩いて十分です。", "いいえ。でも、あるいてじゅっぷんです。", "No, but it’s a ten-minute walk."], ["週末もよく行きますか。", "しゅうまつもよくいきますか。", "Do you often go on weekends too?"], ["はい。日曜日は友達とそこで走ります。", "はい。にちようびはともだちとそこではしります。", "Yes. I run there with a friend on Sundays."]], "checks": [["What is near the new home?", "Osaka Castle", "Tokyo Tower", "A university", "4"], ["What happens on Sundays?", "A run with a friend", "A castle tour", "A train trip to Tokyo", "8"]]},
+{"turns": [["休みの日は何をしますか。", "やすみのひはなにをしますか。", "What do you do on your days off?"], ["よく家で映画を見ます。", "よくいえでえいがをみます。", "I often watch movies at home."], ["どんな映画が好きですか。", "どんなえいががすきですか。", "What kind of movies do you like?"], ["日本の映画が好きです。音楽も好きですよ。", "にほんのえいががすきです。おんがくもすきですよ。", "I like Japanese films. I also like music."], ["私もです。映画の後で曲を探します。", "わたしもです。えいがのあとできょくをさがします。", "Me too. I look up songs after the film."], ["じゃあ、この曲を知っていますか。", "じゃあ、このきょくをしっていますか。", "Do you know this song, then?"], ["あ、昨日見た映画の曲です！", "あ、きのうみたえいがのきょくです！", "Oh, it’s from the film I saw yesterday!"], ["本当ですか。後で一緒に聞きましょう。", "ほんとうですか。あとでいっしょにききましょう。", "Really? Let’s listen to it together later."]], "checks": [["Where are films usually watched?", "At home", "At a cinema", "At a friend’s house", "2"], ["Why does the song sound familiar?", "It was in yesterday’s film", "A friend wrote it", "It was on the radio", "7"]]},
+{"turns": [["毎朝何時に起きますか。", "まいあさなんじにおきますか。", "What time do you get up every morning?"], ["七時に起きます。八時に家を出ます。", "しちじにおきます。はちじにいえをでます。", "At seven. I leave home at eight."], ["会社まで遠いですか。", "かいしゃまでとおいですか。", "Is work far away?"], ["電車で三十分です。", "でんしゃでさんじゅっぷんです。", "It’s thirty minutes by train."], ["電車で何をしますか。", "でんしゃでなにをしますか。", "What do you do on the train?"], ["たいてい本を読みます。でも今日は寝ました。", "たいていほんをよみます。でもきょうはねました。", "I usually read, but today I slept."], ["昨日の夜は遅かったんですか。", "きのうのよるはおそかったんですか。", "Were you up late last night?"], ["はい。一時に寝ました。今日は早く寝ます。", "はい。いちじにねました。きょうははやくねます。", "Yes. I went to bed at one. I’ll go to bed early tonight."]], "checks": [["How long is the train ride?", "30 minutes", "An hour", "15 minutes", "4"], ["Why did the commuter sleep on the train?", "A late night", "An early flight", "A boring book", "8"]]},
+{"turns": [["朝ご飯はどこで食べますか。", "あさごはんはどこでたべますか。", "Where do you eat breakfast?"], ["いつも家で食べます。", "いつもやでたべます。", "I always eat at home."], ["パンですか、ご飯ですか。", "ぱんですか、ごはんですか。", "Bread or rice?"], ["パンと卵です。朝は時間がありませんから。", "ぱんとたまごです。あさはじかんがありませんから。", "Bread and eggs. I don’t have time in the morning."], ["コーヒーも飲みますか。", "こーひーものみますか。", "Do you drink coffee too?"], ["朝は水だけです。昼にコーヒーを飲みます。", "あさはみずだけです。ひるにこーひーをのみます。", "Just water in the morning. I have coffee at noon."], ["じゃあ、お昼にカフェに行きませんか。", "じゃあ、おひるにかふぇにいきませんか。", "Shall we go to a café at lunchtime?"], ["いいですね。駅の前の店にしましょう。", "いいですね。えきのまえのみせにしましょう。", "Sounds good. Let’s go to the one by the station."]], "checks": [["What goes with the bread?", "Eggs", "Fish", "Rice", "4"], ["When does the speaker drink coffee?", "At noon", "At breakfast", "Before bed", "6"]]},
+{"turns": [["昨日は何をしましたか。", "きのうはなにをしましたか。", "What did you do yesterday?"], ["少し勉強しました。外には出ませんでした。", "すこしべんきょうしました。そとにはでませんでした。", "I studied a little. I didn’t go out."], ["雨でしたからね。何を勉強しましたか。", "あめでしたからね。なにをべんきょうしましたか。", "It was rainy, wasn’t it? What did you study?"], ["日本語です。友達に手紙を書きました。", "にほんごです。ともだちにてがみをかきました。", "Japanese. I wrote a letter to a friend."], ["もう送りましたか。", "もうおくりましたか。", "Did you send it yet?"], ["いいえ。漢字が少し難しかったです。", "いいえ。かんじがすこしむずかしかったです。", "No. Some of the kanji were hard."], ["よかったら、一緒に見ましょうか。", "よかったら、いっしょにみましょうか。", "Would you like to look at it together?"], ["お願いします。今日送りたいです。", "おねがいします。きょうおくりたいです。", "Please. I’d like to send it today."]], "checks": [["Why did they stay inside?", "It was raining", "They were sick", "A friend came over", "3"], ["What held up the letter?", "Difficult kanji", "No address", "No stamps", "6"]]},
+{"turns": [["すみません。駅はどこですか。", "すみません。えきはどこですか。", "Excuse me, where’s the station?"], ["あの銀行の右にあります。", "あのぎんこうのみぎにあります。", "It’s to the right of that bank."], ["銀行はあの白い建物ですか。", "ぎんこうはあのしろいたてものですか。", "Is the bank that white building?"], ["白いのは病院です。銀行はその後ろです。", "しろいのはびょういんです。ぎんこうはそのうしろです。", "The white one is a hospital. The bank is behind it."], ["この道をまっすぐ行きますか。", "このみちをまっすぐいきますか。", "Do I go straight down this road?"], ["はい。病院の前で左に曲がってください。", "はい。びょういんのまえでひだりにまがってください。", "Yes. Turn left in front of the hospital."], ["左ですね。ありがとうございます。", "ひだりですね。ありがとうございます。", "Left, right? Thank you."], ["駅の入り口は二つあります。近いのは南口ですよ。", "えきのいりぐちはふたつあります。ちかいのはみなみぐちですよ。", "There are two entrances. The south one is closer."]], "checks": [["Which building is white?", "The hospital", "The bank", "The station", "4"], ["Which entrance is closer?", "South", "East", "West", "8"]]},
+{"turns": [["駅まで歩いてどのくらいかかりますか。", "えきまであるいてどのくらいかかりますか。", "How long does it take to walk to the station?"], ["十分ぐらいです。バスでも行けますよ。", "じゅっぷんぐらいです。ばすでもいけますよ。", "About ten minutes. You can also take the bus."], ["次のバスは何時ですか。", "つぎのばすはなんじですか。", "When is the next bus?"], ["九時半です。あと十五分ですね。", "くじはんです。あとじゅうごふんですね。", "At nine thirty. That’s in fifteen minutes."], ["九時四十分の電車に乗りたいんです。", "くじよんじゅっぷんのでんしゃにのりたいんです。", "I want to catch the nine forty train."], ["それなら、歩いたほうが早いですよ。", "それなら、あるいたほうがはやいですよ。", "Then walking would be faster."], ["そうですね。こっちの道でいいですか。", "そうですね。こっちのみちでいいですか。", "You’re right. Is this the right road?"], ["はい。橋を渡ると、右に駅が見えます。", "はい。はしをわたると、みぎにえきがみえます。", "Yes. Cross the bridge and you’ll see the station on the right."]], "checks": [["When does the next bus leave?", "9:30", "9:15", "9:40", "4"], ["What route is recommended?", "Walk across the bridge", "Wait for the bus", "Take a taxi", "8"]]},
+{"turns": [["すみません。このお弁当はいくらですか。", "すみません。このおべんとうはいくらですか。", "Excuse me, how much is this boxed lunch?"], ["五百円です。魚と肉があります。", "ごひゃくえんです。さかなとにくがあります。", "Five hundred yen. We have fish or meat."], ["じゃあ、魚を二つください。", "じゃあ、さかなをふたつください。", "Two fish ones, please."], ["すみません。魚はあと一つです。", "すみません。さかなはあとひとつです。", "Sorry, we have only one fish left."], ["では、魚と肉を一つずつお願いします。", "では、さかなとにくをひとつずつおねがいします。", "Then one of each, please."], ["はい。お茶もいかがですか。", "はい。おちゃもいかがですか。", "Sure. Would you like tea too?"], ["いいえ、水がありますから。全部でいくらですか。", "いいえ、みずがありますから。ぜんぶでいくらですか。", "No, I have water. How much altogether?"], ["千円です。お箸は二つ入れますね。", "せんえんです。おはしはふたついれますね。", "One thousand yen. I’ll put in two pairs of chopsticks."]], "checks": [["How many fish lunches are left?", "One", "Two", "None", "4"], ["What is the final order?", "One fish and one meat", "Two fish and tea", "Two meat and water", "5"]]},
+{"turns": [["明日一緒に映画を見ませんか。", "あしたいっしょにえいがをみませんか。", "Would you like to see a movie tomorrow?"], ["いいですね。何を見ましょうか。", "いいですね。なにをみましょうか。", "Sounds good. What shall we see?"], ["駅前で新しい日本の映画をやっていますよ。", "えきまえであたらしいにほんのえいがをやっていますよ。", "There’s a new Japanese film near the station."], ["何時からですか。午後は仕事なんです。", "なんじからですか。ごごはしごとなんです。", "When does it start? I work in the afternoon."], ["朝十時の回もありますよ。", "あさじゅうじのかいもありますよ。", "There’s a ten o’clock morning screening too."], ["それなら行けます。映画は何時間ですか。", "それならいけます。えいがはなんじかんですか。", "I can make that. How long is it?"], ["二時間です。終わったらお昼を食べませんか。", "にじかんです。おわったらおひるをたべませんか。", "Two hours. Shall we get lunch afterwards?"], ["はい。会社の近くの店なら大丈夫です。", "はい。かいしゃのちかくのみせならだいじょうぶです。", "Yes, somewhere near my office works."]], "checks": [["Why go in the morning?", "Afternoon work", "Cheaper tickets", "A lunch reservation", "4"], ["How long is the film?", "Two hours", "One hour", "Three hours", "7"]]},
+{"turns": [["今週末、うちに来ませんか。土曜日はどうですか。", "こんしゅうまつ、うちにきませんか。どようびはどうですか。", "Would you like to come over this weekend? How about Saturday?"], ["土曜日はちょっと。日曜日なら大丈夫です。", "どようびはちょっと。にちようびならだいじょうぶです。", "Saturday’s tricky. Sunday works."], ["じゃあ、日曜日の朝はどうですか。", "じゃあ、にちようびのあさはどうですか。", "How about Sunday morning, then?"], ["午前中は子供のサッカーがあります。", "ごぜんちゅうはこどものさっかーがあります。", "My child has soccer in the morning."], ["午後なら何時がいいですか。", "ごごならなんじがいいですか。", "What time in the afternoon works for you?"], ["三時ごろでもいいですか。", "さんじごろでもいいですか。", "Would around three be all right?"], ["もちろんです。ケーキを作りますね。", "もちろんです。けーきをつくりますね。", "Of course. I’ll make a cake."], ["楽しみです。じゃあ、飲み物を持っていきます。", "たのしみです。じゃあ、のみものをもっていきます。", "I’m looking forward to it. I’ll bring drinks."]], "checks": [["What rules out Sunday morning?", "A child’s soccer game", "Work", "Shopping", "4"], ["What will the guest bring?", "Drinks", "Cake", "Lunch", "8"]]},
+{"turns": [["もう駅に着きました。どこで待ち合わせますか。", "もうえきにつきました。どこでまちあわせますか。", "I’m at the station. Where shall we meet?"], ["駅の前で待ってください。すぐ行きます。", "えきのまえでまってください。すぐいきます。", "Please wait outside the station. I’ll be right there."], ["東口ですか、西口ですか。", "ひがしぐちですか、にしぐちですか。", "East exit or west?"], ["西口です。大きな時計が見えますか。", "にしぐちです。おおきなとけいがみえますか。", "West. Can you see a big clock?"], ["いいえ。バスがたくさん見えます。", "いいえ。ばすがたくさんみえます。", "No. I can see lots of buses."], ["あ、それは東口です。駅の中を通ってください。", "あ、それはひがしぐちです。えきのなかをとおってください。", "Oh, that’s the east exit. Walk through the station."], ["分かりました。あ、時計が見えました！", "わかりました。あ、とけいがみえました！", "Got it. Oh, I see the clock now!"], ["私も着きました。時計の下にいますよ。", "わたしもつきました。とけいのしたにいますよ。", "I’m here too. I’m under the clock."]], "checks": [["Which exit has the clock?", "West", "East", "North", "4"], ["What reveals the wrong exit?", "Lots of buses", "A big clock", "A taxi stand", "5"]]},
+{"turns": [["今日は何を作りますか。", "きょうはなにをつくりますか。", "What are we making today?"], ["野菜のスープです。まず、にんじんを洗ってください。", "やさいのすーぷです。まず、にんじんをあらってください。", "Vegetable soup. First, wash the carrots."], ["洗いました。次はどうしますか。", "あらいました。つぎはどうしますか。", "Done. What next?"], ["小さく切って、鍋に入れます。", "ちいさくきって、なべにいれます。", "Cut them into small pieces and put them in the pot."], ["肉も一緒に入れますか。", "にくもいっしょにいれますか。", "Do we put the meat in too?"], ["今日は肉は使いません。代わりに豆を入れましょう。", "きょうはにくはつかいません。かわりにまめをいれましょう。", "We’re not using meat today. Let’s add beans instead."], ["水はどのくらい入れますか。", "みずはどのくらいいれますか。", "How much water should I add?"], ["カップ三杯です。入れたら、火をつけてください。", "かっぷさんばいです。いれたら、ひをつけてください。", "Three cups. Once you’ve added it, turn on the heat."]], "checks": [["What happens after washing the carrots?", "Chop them", "Boil them whole", "Peel the beans", "4"], ["What replaces meat?", "Beans", "Eggs", "Fish", "6"]]},
+{"turns": [["今何してる？", "いまなにしてる？", "What are you doing?"], ["掃除してる。ちょっと手伝ってくれる？", "そうじしてる。ちょっとてつだってくれる？", "Cleaning. Could you help a bit?"], ["いいよ。どこから始めようか。", "いいよ。どこからはじめようか。", "Sure. Where should I start?"], ["テーブルの上の本を片付けてくれる？", "てーぶるのうえのほんをかたづけてくれる？", "Could you put away the books on the table?"], ["この本、まだ読んでる？", "このほん、まだよんでる？", "Are you still reading this book?"], ["うん、それだけは置いといて。", "うん、それだけはおいといて。", "Yes, leave just that one out."], ["分かった。洗濯はもう終わった？", "わかった。せんたくはもうおわった？", "Got it. Is the laundry done yet?"], ["今終わったところ。一緒に干そう。", "いまおわったところ。いっしょにほそう。", "It just finished. Let’s hang it up together."]], "checks": [["What must stay out?", "One book", "The laundry basket", "All the books", "6"], ["What will they do together next?", "Hang up laundry", "Cook dinner", "Clean the table", "8"]]},
+{"turns": [["この荷物、ここに置いてもいいですか。", "このにもつ、ここにおいてもいいですか。", "Can I put this luggage here?"], ["はい。でも、ドアの前には置かないでください。", "はい。でも、どあのまえにはおかないでください。", "Yes, but please keep the doorway clear."], ["じゃあ、この椅子の横に置きますね。", "じゃあ、このいすのよこにおきますね。", "Then I’ll put it beside this chair."], ["はい。靴はここで脱いでください。", "はい。くつはここでぬいでください。", "Sure. Please take off your shoes here."], ["このスリッパを使ってもいいですか。", "このすりっぱをつかってもいいですか。", "May I use these slippers?"], ["もちろんです。でも、畳の部屋では脱いでくださいね。", "もちろんです。でも、たたみのへやではぬいでくださいね。", "Of course. Just take them off in the tatami room."], ["分かりました。窓を開けてもいいですか。", "わかりました。まどをあけてもいいですか。", "Got it. May I open the window?"], ["どうぞ。帰る前に閉めてくださいね。", "どうぞ。かえるまえにしめてくださいね。", "Go ahead. Please close it before you leave."]], "checks": [["Where does the bag go?", "By a chair", "In the doorway", "On the bed", "3"], ["Where should slippers come off?", "The tatami room", "The kitchen", "The garden", "6"]]},
+{"turns": [["北海道に行ったことある？", "ほっかいどうにいったことある？", "Have you ever been to Hokkaido?"], ["うん、一度行ったよ。雪がすごかった。", "うん、いちどいったよ。ゆきがすごかった。", "Yes, once. The snow was incredible."], ["冬に行ったの？寒くなかった？", "ふゆにいったの？さむくなかった？", "Did you go in winter? Wasn’t it cold?"], ["外は寒かったけど、家の中は暖かかったよ。", "そとはさむかったけど、いえのなかはあたたかかったよ。", "It was cold outside, but warm indoors."], ["ホテルじゃなくて、誰かの家に泊まったの？", "ほてるじゃなくて、だれかのいえにとまったの？", "Did you stay at someone’s house instead of a hotel?"], ["そう。札幌に住んでる友達の家に三日間いたんだ。", "そう。さっぽろにすんでるともだちのいえにみっかかんいたんだ。", "Yes. I stayed with a friend in Sapporo for three days."], ["また行くなら、いつがいい？", "またいくなら、いつがいい？", "When would you go back?"], ["次は夏かな。山にも登ってみたいから。", "つぎはなつかな。やまにものぼってみたいから。", "Maybe summer next time. I’d like to try hiking there."]], "checks": [["Who hosted the traveller?", "A friend", "A hotel manager", "An aunt", "6"], ["Why go in summer?", "To hike", "To ski", "To visit a festival", "8"]]},
+{"turns": [["休みはどうだった？", "やすみはどうだった？", "How was your break?"], ["妹と海に行ったよ。写真を撮ったり、泳いだりしたんだ。", "いもうととうみにいったよ。しゃしんをとったり、およいだりしたんだ。", "I went to the sea with my little sister. We took photos and swam."], ["いいなあ。水は冷たくなかった？", "いいなあ。みずはつめたくなかった？", "Nice. Wasn’t the water cold?"], ["最初は冷たかったけど、すぐ慣れたよ。", "さいしょはつめたかったけど、すぐなれたよ。", "It was cold at first, but I got used to it quickly."], ["この写真、誰が撮ったの？", "このしゃしん、だれがとったの？", "Who took this picture?"], ["妹だよ。夕日がきれいでしょ。", "いもうとだよ。ゆうひがきれいでしょ。", "My sister. Isn’t the sunset beautiful?"], ["うん。帰りも車だったの？", "うん。かえりもくるまだったの？", "Yes. Did you drive back too?"], ["いや、帰りは電車。二人とも疲れて寝ちゃった。", "いや、かえりはでんしゃ。ふたりともつかれてねちゃった。", "No, we took the train back. We were both so tired we fell asleep."]], "checks": [["Who took the sunset photo?", "The younger sister", "The older brother", "A stranger", "6"], ["How did they get back?", "By train", "By car", "By bus", "8"]]},
+{"turns": [["駅に着いたら、もう電車が出てたんだ。", "えきについたら、もうでんしゃがでてたんだ。", "When I got to the station, the train had already left."], ["それで、どうしたの？", "それで、どうしたの？", "So what did you do?"], ["次の電車を調べたら、一時間も先だった。", "つぎのでんしゃをしらべたら、いちじかんもさきだった。", "I checked the next train and it was a whole hour away."], ["えっ、じゃあ、映画に間に合わなかったの？", "えっ、じゃあ、えいがにまにあわなかったの？", "Oh, so you missed the start of the film?"], ["ううん。ちょうど友達が車で駅の前を通ったんだ。", "ううん。ちょうどともだちがくるまでえきのまえをとおったんだ。", "No. A friend happened to be driving past the station."], ["それは運がよかったね。乗せてもらったの？", "それはうんがよかったね。のせてもらったの？", "That was lucky. Did you get a lift?"], ["うん。でも急いで降りたから、車に傘を忘れちゃった。", "うん。でもいそいでおりたから、くるまにかさをわすれちゃった。", "Yes. But I got out so fast that I left my umbrella in the car."], ["だから、あんなにぬれてたんだね。", "だから、あんなにぬれてたんだね。", "So that’s why you were so wet."]], "checks": [["How long until the next train?", "One hour", "Twenty minutes", "Two hours", "3"], ["Why did the speaker get wet?", "Left the umbrella in the car", "Dropped a bag in water", "Ran through a fountain", "7"]]},
+{"turns": [["すみません。電車にかばんを忘れたんですが。", "すみません。でんしゃにかばんをわすれたんですが。", "Excuse me, I left a bag on the train."], ["どんなかばんですか。", "どんなかばんですか。", "What kind of bag is it?"], ["昨日買った黒いかばんです。中に財布が入っています。", "きのうかったくろいかばんです。なかにさいふがはいっています。", "A black bag I bought yesterday. There’s a wallet inside."], ["どの辺に置きましたか。", "どのへんにおきましたか。", "Whereabouts did you put it?"], ["ドアの近くの席に座って、足元に置きました。", "どあのちかくのせきにすわって、あしもとにおきました。", "I sat by the door and put it at my feet."], ["何か目印はありますか。", "なにかめじるしはありますか。", "Does it have any distinguishing features?"], ["持ち手に赤い布が付いています。", "もちてにあかいぬのがついています。", "There’s a red cloth attached to the handle."], ["少々お待ちください。今、終点の駅に確認します。", "しょうしょうおまちください。いま、しゅうてんのえきにかくにんします。", "One moment, please. I’ll check with the last station now."]], "checks": [["Where was the bag left?", "By the passenger’s feet", "On a shelf", "On the platform", "5"], ["What identifies the bag?", "Red cloth on the handle", "A white tag", "A broken zip", "7"]]},
+{"turns": [["鍵が見つからないんです。どうすればいいですか。", "かぎがみつからないんです。どうすればいいですか。", "I can’t find my key. What should I do?"], ["もう受付で聞いてみましたか。", "もううけつけできいてみましたか。", "Have you asked at reception yet?"], ["はい。でも、まだ届いていないそうです。", "はい。でも、まだとどいていないそうです。", "Yes. They said it hasn’t been handed in yet."], ["最後に使ったのはいつですか。", "さいごにつかったのはいつですか。", "When did you last use it?"], ["昼休みに自転車に乗ったときです。", "ひるやすみにじてんしゃにのったときです。", "When I rode my bike at lunchtime."], ["じゃあ、自転車に付いたままかもしれませんね。", "じゃあ、じてんしゃについたままかもしれませんね。", "Then it might still be in the bike lock."], ["あ、そうか。ちょっと見てきます。", "あ、そうか。ちょっとみてきます。", "Oh, right. I’ll go check."], ["なかったら、一緒に駐輪場の周りを探しましょう。", "なかったら、いっしょにちゅうりんじょうのまわりをさがしましょう。", "If it isn’t there, let’s look around the bike parking area together."]], "checks": [["Where did they already ask?", "Reception", "The police station", "A bike shop", "3"], ["Where will they check next?", "The bicycle", "The cafeteria", "A classroom", "7"]]},
+{"turns": [["かばんが見つかったと聞いたんですが、今日取りに行ったほうがいいですか。", "かばんがみつかったときいたんですが、きょうとりにいったほうがいいですか。", "I heard my bag was found. Should I collect it today?"], ["急がなくてもいいですよ。明日でも大丈夫です。", "いそがなくてもいいですよ。あしたでもだいじょうぶです。", "No rush. Tomorrow is fine too."], ["明日は何時まで開いていますか。", "あしたはなんじまであいていますか。", "How late are you open tomorrow?"], ["窓口は六時までですが、五時半までに来てください。", "まどぐちはろくじまでですが、ごじはんまでにきてください。", "The counter closes at six, but please arrive by five thirty."], ["何か持っていく必要がありますか。", "なにかもっていくひつようがありますか。", "Do I need to bring anything?"], ["お名前と住所が分かるものをお願いします。", "おなまえとじゅうしょがわかるものをおねがいします。", "Please bring something showing your name and address."], ["運転免許証でいいですか。", "うんてんめんきょしょうでいいですか。", "Will my driving licence do?"], ["はい。それと、受付番号も教えてください。", "はい。それと、うけつけばんごうもおしえてください。", "Yes. Please also give us your reference number."]], "checks": [["When should they arrive by?", "5:30", "6:00", "6:30", "4"], ["What else is needed with the licence?", "A reference number", "A photo", "A train ticket", "8"]]},
+{"turns": [["会議の資料、もう送りましたか。", "かいぎのしりょう、もうおくりましたか。", "Have you sent the meeting materials yet?"], ["まだ送っていません。今、数字を確認しています。", "まだおくっていません。いま、すうじをかくにんしています。", "Not yet. I’m checking the figures now."], ["何か問題がありましたか。", "なにかもんだいがありましたか。", "Was there a problem?"], ["先月の売り上げが、メールに書いてあった数字と違うんです。", "せんげつのうりあげが、めーるにかいてあったすうじとちがうんです。", "Last month’s sales differ from the figures in the email."], ["あ、そのメールは古いですよ。今朝の表を見てください。", "あ、そのめーるはふるいですよ。けさのひょうをみてください。", "Oh, that email is outdated. Look at this morning’s table."], ["本当ですね。じゃあ、表の数字に直します。", "ほんとうですね。じゃあ、ひょうのすうじになおします。", "You’re right. I’ll change them to match the table."], ["送る前に、一度私にも見せてもらえますか。", "おくるまえに、いちどわたしにもみせてもらえますか。", "Could you show me before sending it out?"], ["はい。あと十分で終わるので、すぐ持っていきます。", "はい。あとじゅっぷんでおわるので、すぐもっていきます。", "Yes. I’ll finish in ten minutes and bring it right over."]], "checks": [["What is wrong with the figures?", "The email was outdated", "The table is missing", "Sales doubled", "5"], ["What must happen before sending?", "A colleague reviews it", "Print ten copies", "Call a customer", "7"]]},
+{"turns": [["申し訳ありません。電車が止まったので、少し遅れそうです。", "もうしわけありません。でんしゃがとまったので、すこしおくれそうです。", "I’m sorry. My train has stopped, so I’ll probably be late."], ["分かりました。今どの辺ですか。", "わかりました。いまどのへんですか。", "Understood. Whereabouts are you now?"], ["まだ新宿です。駅員さんによると、あと二十分は動かないそうです。", "まだしんじゅくです。えきいんさんによると、あとにじゅっぷんはうごかないそうです。", "Still in Shinjuku. Station staff say it won’t move for at least twenty minutes."], ["会議は十時からですが、先に始めてもいいですか。", "かいぎはじゅうじからですが、さきにはじめてもいいですか。", "The meeting starts at ten. May we start without you?"], ["はい。私の説明は最後にしていただけると助かります。", "はい。わたしのせつめいはさいごにしていただけるとたすかります。", "Yes. It would help if I could present last."], ["では、順番を変えておきますね。", "では、じゅんばんをかえておきますね。", "I’ll change the order, then."], ["ありがとうございます。駅に着いたら、もう一度連絡します。", "ありがとうございます。えきについたら、もういちどれんらくします。", "Thank you. I’ll contact you again when I reach the station."], ["お願いします。気をつけて来てください。", "おねがいします。きをつけてきてください。", "Please do. Take care on your way."]], "checks": [["Where is the train stuck?", "Shinjuku", "Osaka", "Shibuya", "3"], ["How will the meeting change?", "The caller will present last", "It will be cancelled", "It will start at noon", "5"]]},
+{"turns": [["金曜日までに報告書を出せますか。", "きんようびまでにほうこくしょをだせますか。", "Can you submit the report by Friday?"], ["全部ですか。月曜日までなら、必ず出せます。", "ぜんぶですか。げつようびまでなら、かならずだせます。", "The whole thing? I can definitely submit it by Monday."], ["金曜日の会議で、結果だけでも説明したいんです。", "きんようびのかいぎで、けっかだけでもせつめいしたいんです。", "I’d like to explain at least the results at Friday’s meeting."], ["それなら、結果を一枚にまとめましょうか。", "それなら、けっかをいちまいにまとめましょうか。", "In that case, shall I summarise the results on one page?"], ["助かります。木曜日の夕方までに読めるといいんですが。", "たすかります。もくようびのゆうがたまでによめるといいんですが。", "That would help. I’d like to read it by Thursday evening."], ["木曜は午後から出かけるので、お昼までに送ります。", "もくようはごごからでかけるので、おひるまでにおくります。", "I’ll be out on Thursday afternoon, so I’ll send it by noon."], ["ありがとうございます。詳しい説明は月曜日で大丈夫です。", "ありがとうございます。くわしいせつめいはげつようびでだいじょうぶです。", "Thanks. Monday is fine for the detailed explanation."], ["では、先に結果のほうから準備しますね。", "では、さきにけっかのほうからじゅんびしますね。", "I’ll prepare the results first, then."]], "checks": [["What is needed for Friday?", "A results summary", "The full report", "A new budget", "3"], ["When will the summary be sent?", "Thursday by noon", "Friday evening", "Monday morning", "6"]]},
+{"turns": [["実際に歩いてみて、どっちの町が住みやすそう？", "じっさいにあるいてみて、どっちのまちがすみやすそう？", "Now that we’ve walked around, which town seems easier to live in?"], ["こっちのほうが静かだし、家賃も安いよ。", "こっちのほうがしずかだし、やちんもやすいよ。", "This one is quieter and the rent is cheaper."], ["でも、駅まで歩いて二十分もかかるよ。", "でも、えきまであるいてにじゅっぷんもかかるよ。", "But it takes twenty minutes to walk to the station."], ["毎日会社に行くわけじゃないから、私は気にならないな。", "まいにちかいしゃにいくわけじゃないから、わたしはきにならないな。", "I don’t go to the office every day, so I don’t mind."], ["買い物はどうするの？車もないし。", "かいものはどうするの？くるまもないし。", "What about shopping? We don’t have a car."], ["角を曲がったところに大きなスーパーがあったよ。", "かどをまがったところにおおきなすーぱーがあったよ。", "There was a big supermarket just around the corner."], ["あ、見落としてた。それなら、もう一度部屋を見たいな。", "あ、みおとしてた。それなら、もういちどへやをみたいな。", "Oh, I missed that. In that case, I’d like another look at the flat."], ["じゃあ、今度は駅から歩いてみようよ。", "じゃあ、こんどはえきからあるいてみようよ。", "Then let’s try walking from the station next time."]], "checks": [["Why is the walk acceptable?", "Daily commuting isn’t necessary", "They have a car", "There is a shuttle", "4"], ["Which shop changes the decision?", "A supermarket", "A café", "A pharmacy", "6"]]},
+{"turns": [["一人で住むなら、駅の近くがいいと思う？", "ひとりですむなら、えきのちかくがいいとおもう？", "Do you think it’s better to live near the station if you live alone?"], ["うん、便利だし、遅くまで開いてる店も多いしね。", "うん、べんりだし、おそくまであいてるみせもおおいしね。", "Yes. It’s convenient, and lots of shops stay open late."], ["実は、駅前の部屋は予算を少し超えてるんだ。", "じつは、えきまえのへやはよさんをすこしこえてるんだ。", "Actually, the flat by the station is a little over budget."], ["毎月いくらぐらい違うの？", "まいつきいくらぐらいちがうの？", "How much more is it each month?"], ["一万円くらい。もう一つの部屋なら、その分を貯金できる。", "いちまんえんくらい。もうひとつのへやなら、そのぶんをちょきんできる。", "About ten thousand yen. With the other flat I could save that amount."], ["でも、そこからだと毎日バスに乗るんでしょ？", "でも、そこからだとまいにちばすにのるんでしょ？", "But you’d take the bus every day from there, wouldn’t you?"], ["そうか。バス代を入れたら、あまり変わらないかも。", "そうか。ばすだいをいれたら、あまりかわらないかも。", "Good point. With bus fares, there may be little difference."], ["家賃だけじゃなくて、生活にかかるお金を全部比べてみたら？", "やちんだけじゃなくて、せいかつにかかるおかねをぜんぶくらべてみたら？", "How about comparing all your living costs, including rent?"]], "checks": [["How much extra is the rent?", "10,000 yen", "1,000 yen", "30,000 yen", "5"], ["Which cost was overlooked?", "Bus fares", "Food", "Electricity", "6"]]},
+{"turns": [["この部屋、駅に近くていいよね。", "このへや、えきにちかくていいよね。", "This flat’s nice and close to the station, isn’t it?"], ["確かに便利だけど、夜はうるさいかもしれないね。", "たしかにべんりだけど、よるはうるさいかもしれないね。", "It’s certainly convenient, but it might be noisy at night."], ["窓を閉めれば、そんなに聞こえないんじゃない？", "まどをしめれば、そんなにきこえないんじゃない？", "Wouldn’t closing the windows block most of it out?"], ["夏は窓を開けて寝たいんだよね。", "なつはまどをあけてねたいんだよね。", "I like to sleep with the windows open in summer."], ["じゃあ、夜にも行ってみよう。何時なら行ける？", "じゃあ、よるにもいってみよう。なんじならいける？", "Then let’s go there at night too. When can you go?"], ["金曜の九時なら行けるよ。店も混んでる時間だし。", "きんようのくじならいけるよ。みせもこんでるじかんだし。", "Friday at nine works. The shops will be busy then too."], ["それで静かだったら、ここに決めようか。", "それでしずかだったら、ここにきめようか。", "If it’s quiet even then, shall we take it?"], ["うん。もし気になったら、裏通りの部屋も見よう。", "うん。もしきになったら、うらどおりのへやもみよう。", "Yes. If it bothers us, let’s look at the flat on the back street too."]], "checks": [["Why might closed windows be a problem?", "They prefer fresh air in summer", "The windows are broken", "There is no daylight", "4"], ["When will they check the noise?", "Friday at nine", "Sunday at noon", "Thursday at six", "6"]]},
+{"turns": [["元気がなさそうだけど、どうしたの？", "げんきがなさそうだけど、どうしたの？", "You seem down. What’s wrong?"], ["最近あまり眠れなくて、朝起きるのがつらいんだ。", "さいきんあまりねむれなくて、あさおきるのがつらいんだ。", "I haven’t slept well lately, so getting up is hard."], ["仕事のことで何か心配してる？", "しごとのことでなにかしんぱいしてる？", "Is something at work worrying you?"], ["うん。来週、初めて大勢の前で話すことになって。", "うん。らいしゅう、はじめておおぜいのまえではなすことになって。", "Yes. Next week I have to speak to a big audience for the first time."], ["よかったら、私が聞こうか。練習になるかもしれないよ。", "よかったら、わたしがきこうか。れんしゅうになるかもしれないよ。", "Would you like me to listen? It might be good practice."], ["本当？最初の五分だけでも聞いてもらえると嬉しいな。", "ほんとう？さいしょのごふんだけでもきいてもらえるとうれしいな。", "Really? I’d be happy if you could hear just the first five minutes."], ["もちろん。今日の仕事が終わったら、会議室でどう？", "もちろん。きょうのしごとがおわったら、かいぎしつでどう？", "Of course. How about the meeting room after work today?"], ["ありがとう。話しただけで、少し気持ちが楽になったよ。", "ありがとう。はなしただけで、すこしきもちがらくになったよ。", "Thanks. Just talking about it has made me feel a little better."]], "checks": [["What is worrying the speaker?", "A talk to a large audience", "A job interview", "A long trip", "4"], ["What does the speaker ask for?", "Listen to the opening five minutes", "Rewrite the speech", "Book a larger room", "6"]]},
+{"turns": [["ごめん、約束は明日だと思ってた。", "ごめん、やくそくはあしただとおもってた。", "Sorry, I thought we were meeting tomorrow."], ["そうだったんだ。ずっと待ってたよ。", "そうだったんだ。ずっとまってたよ。", "Oh, I see. I waited ages."], ["先週のメッセージを見たら、金曜って書いてあったから。", "せんしゅうのめっせーじをみたら、きんようってかいてあったから。", "I looked at last week’s message and it said Friday."], ["その後で木曜に変えたよね。電話で話したときに。", "そのごでもくようにかえたよね。でんわではなしたときに。", "We changed it to Thursday afterwards, remember? On the phone."], ["あ、思い出した。カレンダーを直すのを忘れてたんだ。", "あ、おもいだした。かれんだーをなおすのをわすれてたんだ。", "Oh, I remember. I forgot to update my calendar."], ["連絡がなかったから、何かあったのかと思った。", "れんらくがなかったから、なにかあったのかとおもった。", "I didn’t hear from you, so I thought something had happened."], ["心配かけてごめん。今からそっちに行ってもいい？", "しんぱいかけてごめん。いまからそっちにいってもいい？", "Sorry I worried you. Shall I come over now?"], ["今日はもう帰るよ。明日、同じ時間にしよう。", "きょうはもうかえるよ。あした、おなじじかんにしよう。", "I’m going home now. Let’s meet tomorrow at the same time."]], "checks": [["How was the date changed?", "On the phone", "By email", "In person", "4"], ["What do they decide?", "Meet tomorrow at the same time", "Meet tonight", "Cancel altogether", "8"]]},
+{"turns": [["次から、遅れそうなときは早めに連絡してもらえる？", "つぎから、おくれそうなときははやめにれんらくしてもらえる？", "Next time you might be late, could you let me know earlier?"], ["うん、そうするね。今日は待ってくれてありがとう。", "うん、そうするね。きょうはまってくれてありがとう。", "Yes, I will. Thanks for waiting today."], ["私も、場所を決める前にそっちの予定を聞けばよかった。", "わたしも、ばしょをきめるまえにそっちのよていをきけばよかった。", "I should have asked about your plans before choosing the place too."], ["実は、仕事が終わる時間が日によって違うんだ。", "じつは、しごとがおわるじかんがひによってちがうんだ。", "Actually, I finish work at different times each day."], ["じゃあ、平日は時間を決めずに、仕事が終わってから相談する？", "じゃあ、へいじつはじかんをきめずに、しごとがおわってからそうだんする？", "Then on weekdays, shall we decide after work instead of setting a time?"], ["それだと、そっちが予定を立てにくくない？", "それだと、そっちがよていをたてにくくない？", "Wouldn’t that make it hard for you to plan?"], ["六時までに会えるかどうか分かれば、大丈夫だよ。", "ろくじまでにあえるかどうかわかれば、だいじょうぶだよ。", "As long as I know by six whether we can meet, I’m fine."], ["分かった。じゃあ、五時に一度メッセージを送るね。", "わかった。じゃあ、ごじにいちどめっせーじをおくるね。", "Got it. I’ll send a message at five, then."]], "checks": [["Why is a fixed time hard?", "Work finishes at different times", "The trains are unreliable", "They live far apart", "4"], ["When will the message be sent?", "At five", "At six", "After dinner", "8"]]},
+{"turns": [["駅前に新しい店ができるそうですよ。", "えきまえにあたらしいみせができるそうですよ。", "I hear a new shop is opening by the station."], ["いつ開くって？ずっと工事をしていましたよね。", "いつひらくって？ずっとこうじをしていましたよね。", "When did they say it opens? They’ve been building for ages."], ["来月の一日だと、今朝の新聞に書いてありました。", "らいげつのついたちだと、けさのしんぶんにかいてありました。", "This morning’s paper said the first of next month."], ["前に本屋があった場所ですか。", "まえにほんやがあったばしょですか。", "Is that where the bookshop used to be?"], ["ええ。今度はパン屋で、中で食べることもできるそうです。", "ええ。こんどはぱんやで、なかでたべることもできるそうです。", "Yes. This time it’s a bakery, and apparently you can eat inside."], ["朝早くから開いていたら、仕事の前に寄れますね。", "あさはやくからひらいていたら、しごとのまえによれますね。", "If it opens early, we could stop by before work."], ["営業時間はまだ分かりませんが、たぶん混むでしょうね。", "えいぎょうじかんはまだわかりませんが、たぶんこむでしょうね。", "I don’t know the hours yet, but it’ll probably be crowded."], ["じゃあ、開店して少し落ち着いたら、一緒に行きませんか。", "じゃあ、かいてんしてすこしおちついたら、いっしょにいきませんか。", "Shall we go together once things settle down after opening?"]], "checks": [["Where did the opening date come from?", "A newspaper", "A friend", "A sign on the door", "3"], ["What is still unknown?", "Opening hours", "The type of shop", "The location", "7"]]},
+{"turns": [["最近、この辺りはずいぶん人が増えてきたね。", "さいきん、このあたりはずいぶんひとがふえてきたね。", "There are a lot more people around here lately."], ["うん、前よりにぎやかになったね。昔は畑ばかりだったのに。", "うん、まえよりにぎやかになったね。むかしははたけばかりだったのに。", "Yes, it’s livelier. It used to be all fields."], ["駅ができてから、マンションも増えたよね。", "えきができてから、まんしょんもふえたよね。", "More apartment buildings have gone up since the station opened too."], ["そのおかげで、バスの本数まで増えたんだよ。", "そのおかげで、ばすのほんすうまでふえたんだよ。", "Thanks to that, even the buses run more often."], ["便利になったけど、昔からある小さな店は減ったね。", "べんりになったけど、むかしからあるちいさなみせはへったね。", "It’s more convenient, but there are fewer old local shops."], ["そうそう。よく行ってた魚屋も先月閉まったんだ。", "そおそお。よくいってたさかなやもせんげつしまったんだ。", "Exactly. The fish shop we used to visit closed last month too."], ["あそこのおじさん、いつも料理の仕方を教えてくれたよね。", "あそこのおじさん、いつもりょうりのしかたをおしえてくれたよね。", "The man there always told us how to cook the fish, remember?"], ["うん。そういう店がなくなるのは、やっぱり寂しいな。", "うん。そういうみせがなくなるのは、やっぱりさびしいな。", "Yes. I really miss places like that when they disappear."]], "checks": [["What improved along with the new housing?", "Bus frequency", "Parking prices", "School lunches", "4"], ["Which business closed?", "A fish shop", "A bakery", "A supermarket", "6"]]},
+{"turns": [["もし来年、家賃が上がったら、どうする？", "もしらいねん、やちんがあがったら、どうする？", "What will you do if rent goes up next year?"], ["もっと安い所に引っ越すかもしれない。", "もっとやすいところにひっこすかもしれない。", "I might move somewhere cheaper."], ["でも、引っ越しにもかなりお金がかかるよね。", "でも、ひっこしにもかなりおかねがかかるよね。", "But moving costs quite a lot too."], ["そうなんだ。月に三千円くらいなら、このまま住むつもり。", "そうなんだ。つきにさんぜんえんくらいなら、このまますむつもり。", "Exactly. If it’s around three thousand yen more a month, I’ll stay."], ["一万円上がったら？", "いちまんえんあがったら？", "What if it goes up by ten thousand?"], ["それなら、駅から少し離れた所を探すかな。", "それなら、えきからすこしはなれたところをさがすかな。", "Then I’d probably look a little further from the station."], ["会社の近くに住めば、電車代もかからなくなるよ。", "かいしゃのちかくにすめば、でんしゃだいもかからなくなるよ。", "If you lived near work, you wouldn’t need to pay train fares."], ["確かに。まずは会社の周りの家賃を調べてみるよ。", "たしかに。まずはかいしゃのまわりのやちんをしらべてみるよ。", "True. I’ll start by checking rents near work."]], "checks": [["What rise would the speaker accept?", "3,000 yen a month", "10,000 yen a month", "No increase", "4"], ["What will they check first?", "Rent near work", "The moving company", "Train times", "8"]]},
+{"turns": [["前よりずっと自然に日本語が話せるようになったね。", "まえよりずっとしぜんににほんごがはなせるようになったね。", "You speak Japanese much more naturally than before."], ["毎日少しでも話すようにしてるんだ。", "まいにちすこしでもはなすようにしてるんだ。", "I make a point of speaking at least a little every day."], ["でも、周りに日本語を話す人がいない日はどうするの？", "でも、まわりににほんごをはなすひとがいないひはどうするの？", "But what do you do on days when nobody around you speaks Japanese?"], ["料理をしながら、自分がしてることを日本語で説明するんだよ。", "りょうりをしながら、じぶんがしてることをにほんごでせつめいするんだよ。", "While cooking, I describe what I’m doing in Japanese."], ["言いたい言葉が出てこなかったら、すぐ調べる？", "いいたいことばがでてこなかったら、すぐしらべる？", "If you can’t find a word, do you look it up immediately?"], ["まず、知ってる言葉で言い換えてみる。調べるのは後だね。", "まず、しってることばでいいかえてみる。しらべるのはあとだね。", "First I try saying it another way with words I know. I look it up later."], ["それなら、会話が途中で止まらなくなるね。", "それなら、かいわがとちゅうでとまらなくなるね。", "That should keep the conversation going."], ["そう。間違えても、最後まで話せるようになったよ。", "そう。まちがえても、さいごまではなせるようになったよ。", "Exactly. Even when I make mistakes, I can finish what I want to say."]], "checks": [["How does the speaker practise alone?", "Narrating cooking", "Watching TV", "Singing", "4"], ["What happens when a word is missing?", "Try a paraphrase first", "Stop and check immediately", "Switch languages", "6"]]},
+{"turns": [["来月から忙しくなっても、日本語の授業を続けたい？", "らいげつからいそがしくなっても、にほんごのじゅぎょうをつづけたい？", "Do you want to continue Japanese classes even when you get busy next month?"], ["うん。もっと自然に話すために、練習する時間は残したいんだ。", "うん。もっとしぜんにはなすために、れんしゅうするじかんはのこしたいんだ。", "Yes. I want to keep time for practice so I can speak more naturally."], ["でも、週に三回も通うのは無理じゃない？", "でも、しゅうにさんかいもかようのはむりじゃない？", "But wouldn’t going three times a week be too much?"], ["だから、教室に行くのは土曜日だけにしようと思ってる。", "だから、きょうしつにいくのはどようびだけにしようとおもってる。", "That’s why I’m thinking of only going in person on Saturdays."], ["それだと、平日に話す機会が減ってしまうよね。", "それだと、へいじつにはなすきかいがへってしまうよね。", "That would leave you fewer chances to speak during the week."], ["その代わり、昼休みに友達と十分だけ電話するつもり。", "そのかわり、ひるやすみにともだちとじゅっぷんだけでんわするつもり。", "Instead, I plan to call a friend for ten minutes at lunch."], ["もし友達の都合が悪かったら、どうする？", "もしともだちのつごうがわるかったら、どうする？", "What if your friend isn’t free?"], ["その日は自分の声を録音して、後で聞き直してみるよ。", "そのひはじぶんのこえをろくおんして、あとでききなおしてみるよ。", "On those days I’ll record myself and listen back later."]], "checks": [["When will the learner go to class?", "Saturday", "Sunday", "Every weekday", "4"], ["What is the backup plan?", "Record and listen back", "Skip practice", "Go to an extra class", "8"]]},
+{"turns": [["これから日本語の勉強をどうするつもり？", "これからにほんごのべんきょうをどうするつもり？", "What are you planning to do next with your Japanese?"], ["週に一度、友達と日本語で話すことにしたよ。", "しゅうにいちど、ともだちとにほんごではなすことにしたよ。", "I’ve decided to speak Japanese with a friend once a week."], ["前にも同じことを言ってたけど、今度は何が違うの？", "まえにもおなじことをいってたけど、こんどはなにがちがうの？", "You said that before. What’s different this time?"], ["前は時間を決めなかったから続かなかった。今度は毎週水曜の夜にしたんだ。", "まえはじかんをきめなかったからつづかなかった。こんどはまいしゅうすいようのよるにしたんだ。", "Last time we stopped because we never set a time. This time it’s every Wednesday evening."], ["話す内容まで決めておくと、準備が大変じゃない？", "はなすないようまできめておくと、じゅんびがたいへんじゃない？", "Won’t preparation be hard if you also plan what to discuss?"], ["テーマだけ決めて、質問はその場で考えるつもり。例えば、最初は旅行の話。", "てーまだけきめて、しつもんはそのばでかんがえるつもり。たとえば、さいしょはりょこうのはなし。", "We’ll just pick a topic and think of questions on the spot. We’ll start with travel."], ["つまり、準備よりも会話の中で考える練習を大切にするんだね。", "つまり、じゅんびよりもかいわのなかでかんがえるれんしゅうをたいせつにするんだね。", "So you’re prioritising thinking during the conversation over preparation."], ["そう。まず一か月やってみて、続け方を二人で相談するよ。", "そう。まずいちかげつやってみて、つづけかたをふたりでそうだんするよ。", "Right. We’ll try it for a month, then discuss how to continue."]], "checks": [["Why did the old plan fail?", "They never set a time", "It was too expensive", "They ran out of topics", "4"], ["What will be prepared ahead of time?", "Only a topic", "Every question", "A written script", "6"]]}
+]
 function ink(e){
 let c=e.target,r=c.getBoundingClientRect(),ctx=c.getContext('2d'),x=(e.clientX-r.left)*c.width/r.width,y=(e.clientY-r.top)*c.height/r.height
 if(e.type==='pointerdown'){c.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo(x,y)}
 else if(!c.hasPointerCapture(e.pointerId))return
 ctx.strokeStyle='#173f38';ctx.lineWidth=6;ctx.lineCap='round';ctx.lineTo(x,y);ctx.stroke()
 }
+window.sceneAudio={}
+let practice=null,track=0
+const fetched=new Map()
+function loadScene(i){
+ if(window.sceneAudio[i])return Promise.resolve()
+ if(!fetched.has(i)){
+  const file=document.createElement('script')
+  file.src='./speech/'+i+'.js'
+  fetched.set(i,new Promise(resolve=>{
+   file.onload=resolve
+   file.onerror=()=>{fetched.delete(i);resolve()}
+   document.head.appendChild(file)
+  }))
+ }
+ return fetched.get(i)
+}
+function stopTrack(){
+ track++
+ const old=currentSound
+ currentSound=null
+ old?.audio?.pause()
+ if(old?.speech)window.speechSynthesis?.cancel()
+ playingButton?.classList.remove('playing')
+ if($('player'))$('player').textContent='Listen'
+ document.querySelector?.('.turn.active')?.classList.remove('active')
+}
+function lineAudio(i,n,button,rate=1,done){
+ const run=track
+ function play(){
+  if(run!==track)return
+  const ja=scenes[i].turns[n][0]
+  playJapanese(ja,ja,rate,button,window.sceneAudio[i]?.[n],done)
+ }
+ if(window.sceneAudio[i])play()
+ else loadScene(i).then(play)
+}
+function replay(n,button){
+ stopTrack()
+ lineAudio(practice.i,n,button)
+}
+function playScene(button,rate){
+ if(button.classList.contains('playing'))return stopTrack()
+ stopTrack()
+ const run=track,i=practice.i
+ function next(n){
+  if(run!==track)return
+  if(n===8)return stopTrack()
+  const row=$('turn'+n)
+  row?.classList.add('active')
+  if($('player'))$('player').textContent='Stop · '+(n+1)+'/8'
+  lineAudio(i,n,button,rate,()=>{
+   row?.classList.remove('active')
+   if(run!==track)return
+   button.classList.add('playing')
+   setTimeout(()=>next(n+1),300)
+  })
+ }
+ next(0)
+}
+function openPractice(i,listen){
+ go(i)
+ sceneStart(i,listen?'listen':'role')
+ $('scene').scrollIntoView({block:'start'})
+}
+function sceneStart(i,mode='read',role=1){
+ stopTrack()
+ practice={i,mode,role,n:0,answers:[],correct:0}
+ if($('scene'))drawScene()
+}
+function drawScene(){
+ const box=$('scene')
+ if(box)box.innerHTML=sceneBody()
+}
+function renderTurn(n,english=false){
+ const [ja,kana,en]=scenes[practice.i].turns[n]
+ return `<div class="turn t${n%2}" id="turn${n}">
+ <button lang="ja" onclick="replay(${n},this)"><b>${n%2?'B':'A'}</b>${ja}</button>
+ <div lang="ja" class="reading">${kana}</div><div class="meaning" ${english?'style="display:block"':''}>${en}</div></div>`
+}
+function completedScenes(key){return Object.values(s.conversation||{}).filter(c=>c[key]===2).length}
+function recordScene(key,value){
+ const id=practice.i
+ const record=(s.conversation??={})[id]??={}
+ record[key]=Math.max(record[key]??0,value)
+ activity()
+ save()
+}
+function answerScene(choice){
+ const p=practice
+ if(p.answers.length!==p.n)return
+ stopTrack()
+ p.answers.push(choice)
+ if(choice===1)p.correct++
+ if(p.n===1)recordScene('listen',p.correct)
+ drawScene()
+}
+function advanceScene(){
+ stopTrack()
+ const p=practice
+ p.n++
+ if(p.mode==='role'&&p.n===4)recordScene(p.role?'b':'a',2)
+ drawScene()
+ if(p.mode==='role'&&p.n<4&&p.role===1)$('partner').click()
+}
+function sceneBody(){
+ const p=practice,i=p.i,scene=scenes[i],best=s.conversation?.[i]||{}
+ const menu=`<div class="row modes">${['read','listen','role'].map((m,j)=>btn(['Dialogue','Listening test','Role-play'][j],"sceneStart("+i+",'"+m+"')",m===p.mode?'on':'')).join('')}</div>`
+ const controls=`<div class="row controls"><button id="player" onclick="playScene(this,1)">Listen</button>${btn('Slow','playScene(this,.76)')}${btn('Stop','stopTrack()')}</div>`
+ if(p.mode==='read')return menu+controls+`
+ <p><small>Tap a line to hear it. Try the listening test before reading along.</small></p>
+ <div class="row"><label><input type="checkbox" onchange="$('scriptLines').classList.toggle('kana',this.checked)"> Kana</label>
+ <label><input type="checkbox" onchange="$('scriptLines').classList.toggle('english',this.checked)"> English</label></div>
+ <div id="scriptLines">${scene.turns.map((_,j)=>renderTurn(j)).join('')}</div>
+ <small>Best listening score · ${best.listen??'–'}/2 　Roles practised · ${(best.a?'A ':'')+(best.b?'B':'')||'–'}</small>`
+ if(p.mode==='listen'){
+  const [question,...choices]=scene.checks[p.n]
+  const evidence=Number(choices.pop())-1
+  const answered=p.answers.length>p.n
+  if(!p.order)p.order=[0,1].map(()=>{const arr=[1,2,3];for(let j=2;j>0;j--){const k=Math.floor(Math.random()*(j+1));[arr[j],arr[k]]=[arr[k],arr[j]]}return arr})
+  return menu+controls+`<p><small>Listen without the transcript · Question ${p.n+1} of 2</small></p><h3>${question}</h3>`+
+  (!answered?p.order[p.n].map(k=>btn(choices[k-1],'answerScene('+k+')','choice')).join(''):
+  `<div class="box" role="status">${p.answers[p.n]===1?'Correct.':'You chose “'+choices[p.answers[p.n]-1]+'”.'} <b>${choices[0]}</b>
+  ${renderTurn(evidence,true)}</div>`+(p.n===0?btn('Next question','advanceScene()','go'):
+  `<p>Score · ${p.correct}/2</p>${btn('Try again',"sceneStart("+i+",'listen')")} ${btn('Practise speaking',"sceneStart("+i+",'role')",'go')}`))
+ }
+ const roles=`<div class="row">${[0,1].map(j=>btn('Play '+(j?'B':'A')+(best[j?'b':'a']?' ✓':''),"sceneStart("+i+",'role',"+j+")",p.role===j?'on':'')).join('')}</div>`
+ if(p.n===4)return menu+roles+`<div class="box"><h3>Four replies practised</h3>Switch roles and change a detail. ${lessons[i].write}</div>`
+ const own=p.n*2+p.role,other=p.role?own-1:own+1
+ const partner=`<p><small>Your partner</small></p>${renderTurn(other)}<button id="partner" onclick="replay(${other},this)">Hear partner</button>`
+ return menu+roles+`<div class="roleBox">${p.role?partner:''}
+ <div class="box"><em>Your turn · ${p.n+1}/4</em><p>${scene.turns[own][2]}</p>
+ <small>Say it aloud in Japanese, then compare. No microphone or speech grading.</small>
+ <details ontoggle="if(this.open){this.parentElement.querySelector('.nextTurn').hidden=false}"><summary>Compare with the model</summary>${renderTurn(own)}
+ ${!p.role?partner:''}</details>
+ <button hidden class="nextTurn go" onclick="advanceScene()">${p.n===3?'Finish':'Next turn'}</button></div></div>`
+}
+function scenePanel(i){
+ practice={i,mode:'read',role:1,n:0,answers:[],correct:0}
+ return sceneBody()
+}
 function lesson(){
 let i=s.i,l=lessons[i],w=Math.floor(i/3),seen=l.words.filter((_,j)=>s.words[i*8+j]).length
 return `<article>${art}<div><em>Week ${w+1} / 12 · Lesson ${i%3+1} / 3</em><h1>${l.title}</h1><p>${weeks[w][0]} · 8 words · 60 min</p>${btn('Practice words →','start('+i+')','go')} ${btn('Review · '+due().length,'show(2)')}</div></article>
-<div class="grid"><div><section><em>01 / Listen & speak · 15 min</em><h2>Join the conversation</h2>
-${btn('Listen','speak(0,this)')} ${btn('Slow','speak(1,this)')}
-<div class="box jp" lang="ja">${l.a}<br>${l.b}</div><details><summary>Kana reading</summary><span lang="ja">${kana[i].replace(" ","<br>")}</span></details><details><summary>English meaning</summary>${l.en}</details><p>${l.tip}</p><small>Listen with the text covered. Repeat each line in rhythm, then play both roles from memory. Swap in three details from your own life.</small></section>
+<div class="grid"><div><section><em>01 / Listen & speak · 15 min</em><h2>Join the conversation · 8 turns</h2>
+<div id="scene">${scenePanel(i)}</div><p class="box">${l.tip}</p></section>
 <section><em>02 / Recall · 15 min</em><h2>Everyday words</h2><p>Say each word from English, then type it. Tap a word to hear it.</p>
 ${l.words.map(([a,r,m],j)=>`<div class="row" style="margin:9px 0">${btn(a,'playWord('+(i*8+j)+',this)')}<small>${a===r?'':r}</small> ${m}</div>`).join('')}${btn('Practice · '+seen+'/8 seen','start('+i+')','go')}<p style="margin:12px 0 0"><small>Japanese audio · <a href="https://huggingface.co/hexgrad/Kokoro-82M">Kokoro</a></small></p></section></div>
 <div><section><em>Today’s route</em><h2>${count()} of 36 lessons</h2><progress max="36" value="${count()}"></progress><p>Start with 10 minutes of due reviews. Use the Course tab for the weekly plan.</p>${btn('Weekly plan','show(1)')}</section>
-<section><em>03 / Write · 20 min</em><h2>Make it yours</h2><p>${l.write}</p><p>Handwrite the exchange, cover it and rewrite it. Compare kana, kanji and particles. Then draft your own response below using three new words.</p>
+<section><em>03 / Write · 20 min</em><h2>Make it yours</h2><p>${l.write}</p><p>Handwrite two turns, cover it and rewrite it. Compare kana, kanji and particles. Then draft your own response below using three new words.</p>
 <details><summary>Handwriting pad</summary><small>Copy one character per square. Clear and retry from memory. This scratch pad resets when you leave the lesson.</small>
 <canvas width="900" height="300" style="width:100%;touch-action:none;border:1px solid #ccc;background:repeating-linear-gradient(90deg,#dae4dc 0 1px,transparent 1px 16.6667%),linear-gradient(#fafaf6 49.7%,#dae4dc 50%,#fafaf6 50.3%)" onpointerdown="ink(event)" onpointermove="ink(event)"></canvas><button onclick="this.previousElementSibling.width=900">Clear pad</button></details>
 ${journal(i)}<details><summary>Check your writing</summary>Circle each verb. Does its tense match your meaning? Check particles against the dialogue. Keep the same level of politeness. Read aloud and rewrite one sentence without looking.</details></section>
@@ -513,15 +673,11 @@ function size(v=''){return (v.match(/[一-龯々ぁ-んァ-ヶー]/g)||[]).lengt
 function note(id,e){s.notes[id]=e.value;stamp('notes'+id);if((e.value.match(/[一-龯々ぁ-んァ-ヶー]/g)||[]).length>=5)activity().wrote=true;$('c'+id).textContent=size(e.value);save()}
 let currentSound,playingButton,playbackTimer
 function playWord(index,button){
+ stopTrack()
  const [word,reading]=all[index]
  playJapanese(word,reading,1,button)
 }
-function speak(slow,button){
- const {a,b}=lessons[s.i]
- const dialogue=a+'　'+b
- playJapanese(dialogue,dialogue,slow?.75:1,button)
-}
-function playJapanese(key,reading,rate,button){
+function playJapanese(key,reading,rate,button,recording,done){
  const previous=currentSound
  clearTimeout(playbackTimer)
  playingButton?.classList.remove('playing')
@@ -537,6 +693,7 @@ function playJapanese(key,reading,rate,button){
   currentSound=null
   button.classList.remove('playing')
   status.textContent=failed?'Audio unavailable. Check site sound permissions and reload online.':''
+  if(done){if(failed)stopTrack();else done()}
   if(failed)playbackTimer=setTimeout(()=>status.textContent='',5500)
  }
  function fallback(){
@@ -552,7 +709,7 @@ function playJapanese(key,reading,rate,button){
    synth.speak(u)
   }catch{finish(true)}
  }
- const clip=window.hibiAudio?.[key]
+ const clip=recording||window.hibiAudio?.[key]
  if(!clip)return fallback()
  try{
   const audio=sound.audio=new Audio('data:audio/mpeg;base64,'+clip)
@@ -581,6 +738,7 @@ if(!missed.includes(k)){
  if(ok)score++
  else {missed.push(k);if(mode===undefined)q.push(k)}
 }
+
 schedule(v,ok,now)
 activity().cards[k]=true
 s.words[k]=v;stamp('words'+k)
@@ -590,6 +748,7 @@ $('feedback').innerHTML=`<div class="box">${ok?'Correct':'Target answer'}<div cl
 
 function passed(w){let t=s.tests[w];return t?.score>=20&&t.listen&&t.speak&&t.write}
 function progressPage(){return `<section><em>My progress</em><h1>${count()} / 36 lessons</h1><progress max="36" value="${count()}"></progress><p>${Object.keys(s.words).length} / 288 words seen · ${Object.values(s.words).filter(v=>v.level>=3).length} recalled on 3 scheduled reviews · ${weeks.filter((_,w)=>passed(w)).length} / 12 checks passed</p>
+<div class="box"><h3>Conversation practice</h3><p>${completedScenes('listen')} / 36 perfect listening checks · ${completedScenes('a')+completedScenes('b')} / 72 roles practised</p><details><summary>Best scores by lesson</summary>${lessons.map((l,i)=>{const r=s.conversation?.[i]||{};return `<p>${btn(l.title,'go('+i+')')} ${r.listen??'–'}/2 · ${r.a?'A ✓':'A –'} · ${r.b?'B ✓':'B –'}</p>`}).join('')}</details></div>
 <p>Pass with 20/24 target words and all three performance tasks. Repeat the weakest task after two days with different details. Ask a Japanese speaker to check clarity and natural phrasing when possible.</p>
 <small>Scores use exact target words and readings. Other translations may be valid. Speaking, listening and free writing are self-assessed. Sync is optional. ${btn("Sync devices","syncScreen()")}</small></section>
 ${weeks.map(([t,m],w)=>`<section id="week${w}"><em>Week ${w+1} · ${passed(w)?'Passed':'Practice'}</em><h2>${t}</h2><p>${m}</p><p><b>${weekInfo(w)}</b></p>
@@ -601,4 +760,4 @@ function checkWeek(w){show(3);$('week'+w).scrollIntoView()}
 show(5)
 if(authHost&&location.search&&new URLSearchParams(location.search).has('state'))finishSignIn()
 else if(token)syncNow()
-</script><script defer src="./audio.js?v=6"></script></html>
+</script><script defer src="./audio.js?v=7"></script></html>

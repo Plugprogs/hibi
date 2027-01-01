@@ -1,5 +1,6 @@
-const cacheName='hibi-japanese-v6'
-const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./audio.js?v=6']
+const cacheName='hibi-japanese-v7'
+const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./audio.js?v=7',
+  ...Array.from({length:36},(_,i)=>'./speech/'+i+'.js')]
 self.addEventListener('install', event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting()))
 })
@@ -13,6 +14,10 @@ self.addEventListener('fetch',event=>{
   if(!files.includes(path))return
   event.respondWith((async()=>{
     const cache=await caches.open(cacheName)
+    if(path.startsWith('./speech/')){
+      const stored=await cache.match(path)
+      if(stored)return stored
+    }
     try{
       const response=await fetch(event.request)
       if(response.ok){
