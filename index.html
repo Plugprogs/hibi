@@ -72,9 +72,193 @@ Weighing tradeoffs|Use ても for even if and plain verb + ために for an inte
 Agreeing on a plan|Verb + つもり marks intention. Verb + ことにする marks a decision. Summarize with つまり and check agreement.|これからどうするつもり？|週に一度、友達と日本語で話すことにしたよ。|What do you intend to do next? / I’ve decided to speak Japanese with a friend once a week.|Summarize a decision, reasons, risks and next steps. Ask for feedback.|これから/from-now-on 週/しゅう/week つまり/in-short 意見/いけん/opinion 相談/そうだん/consultation 実は/じつは/actually 一番/いちばん/most 最後/さいご/end`.split('\n').map(line=>{let [title,tip,a,b,en,write,words]=line.split('|');return {title,tip,a,b,en,write,words:words.split(' ').map(w=>{let p=w.split('/');return [p[0],p.at(-2),p.at(-1).replaceAll('-',' ')]})}})
 
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-let s={i:0,words:{},done:{},notes:{},tests:{},days:{}},page=0,q=[],result='',total=0
+let s={i:0,words:{},done:{},notes:{},tests:{},days:{},updated:{}},page=0,q=[],result='',total=0
 try{Object.assign(s,JSON.parse(localStorage.hibi1||'{}'))}catch{$('notice').textContent='Storage unavailable. Keep a copy of your journal.'}
-function save(){try{localStorage.hibi1=JSON.stringify(s)}catch{$('notice').textContent='Storage unavailable. Changes last only this session.'}}
+function persist(){try{localStorage.hibi1=JSON.stringify(s)}catch{$('notice').textContent='Storage unavailable. Changes last only this session.'}}
+function save(){persist();queueSync()}
+// Sync only study data. Credentials never enter the progress document.
+const progressRepo='https://api.github.com/repos/Plugprogs/hibi-progress'
+const syncFile=progressRepo+'/contents/progress.json'
+let token='',busy=false,timer,again=false,syncMessage='On this device only',generation=0
+try{token=localStorage.hibiSyncKey||''}catch{}
+function syncPanel(){
+ return `<section><em>Phone & computer</em><h2>Progress sync</h2>
+ <p id="syncStatus" role="status">${esc(syncMessage)}</p>
+ <div class="row">${token?btn('Sync now','syncNow()','go')+btn('Disconnect','disconnect()'):''}</div>
+ <details id="setup"><summary>${token?'Change sync token':'Connect this device'}</summary>
+ <p>Use your own trusted device. This sends lessons, reviews, daily activity, assessments and journal text to the private <b>Plugprogs/hibi-progress</b> repository, including its version history. The public website never receives your progress.</p>
+ <ol><li><a target="_blank" rel="noopener noreferrer" href="https://github.com/settings/personal-access-tokens/new?name=Hibi%20study%20sync&target_name=Plugprogs&contents=write">Create a fine-grained GitHub token</a> for this device. Give each device a different name.</li>
+ <li>Choose <b>Only select repositories</b> and select only <b>hibi-progress</b>. Set <b>Contents</b> to <b>Read and write</b>. Leave the other permissions at their defaults.</li>
+ <li>Generate the token and paste it below. Repeat in the installed phone app and on your computer. Never share this token in chat.</li></ol>
+ <input style="width:100%" id="syncKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Fine-grained GitHub token" placeholder="github_pat_…">
+ <p><label><input id="remember" type="checkbox"> Remember on this trusted device</label><br><small>Stores the token in browser storage accessible to scripts on plugprogs.github.io. Leave unchecked for this session only.</small></p>
+ ${btn('Connect and merge','connect()','go')}</details>
+ <small>Changes sync while Hibi is open and online. Disconnect removes the saved key here. To revoke it, visit <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">GitHub settings</a>.</small></section>`
+}
+function report(message){
+ syncMessage=message
+ if($('syncStatus'))$('syncStatus').textContent=message
+ if($('syncBadge'))$('syncBadge').textContent=message
+}
+function syncScreen(){show(6)}
+function disconnect(){
+ generation++;token='';again=false;clearTimeout(timer)
+ try{delete localStorage.hibiSyncKey}catch{}
+ report('On this device only');syncScreen()
+}
+function connect(){
+ const key=$('syncKey').value.trim(),remember=$('remember').checked
+ if(!/^github_pat_[A-Za-z0-9_]+$/.test(key)){report('Use a fine-grained token starting with github_pat_.');return}
+ disconnect();token=key
+ try{if(remember)localStorage.hibiSyncKey=key}catch{$('notice').textContent='Unable to remember the token. Connected for this session only.'}
+ syncScreen();syncNow()
+}
+function queueSync(delay=3000){
+ if(!token)return
+ clearTimeout(timer)
+ report('Changes saved here · Sync pending')
+ timer=setTimeout(syncNow,delay)
+}
+function stamp(key){
+ s.updated[key]=Math.max(Date.now(),(s.updated[key]||0)+1)
+}
+function dataOnly(state){
+ const {i,words,done,notes,tests,days,updated}=state
+ return {i,words,done,notes,tests,days,updated}
+}
+function validData(x){
+ const num=n=>Number.isSafeInteger(n)&&n>=0
+ const dict=(v,re,check)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.entries(v).every(([k,b])=>re.test(k)&&check(b))
+ const bool=v=>typeof v==='boolean'
+ return num(x.i)&&x.i<36&&
+ dict(x.updated,/^(i|words\d+|done\d+|notesw?\d+|tests\d+\.(score|listen|speak|write))$/,num)&&
+ dict(x.words,/^\d{1,3}$/,v=>num(v.level)&&num(v.next)&&num(v.lapses??0))&&Object.keys(x.words).every(k=>Number(k)<288)&&
+ dict(x.done,/^\d{1,2}$/,bool)&&dict(x.notes,/^w?\d{1,2}$/,v=>typeof v==='string')&&
+ dict(x.tests,/^\d{1,2}$/,v=>dict(v,/^(listen|speak|write|score)$/,n=>num(n)||bool(n)))&&
+ dict(x.days,/^\d+$/,v=>dict(v.cards,/^\d+$/,bool)&&(!v.wrote||bool(v.wrote))&&(!v.lesson||num(v.lesson)))
+}
+function mergeProgress(local,remote,base={}){
+ const out=structuredClone(remote)
+ function newer(key){return (local.updated[key]||0)>(remote.updated[key]||0)}
+ if(newer('i')||(!remote.updated.i&&!remote.i))out.i=local.i
+ for(const group of ['done','words','notes']){
+  for(const [id,value] of Object.entries(local[group])){
+   const key=group+id,other=remote[group][id]
+   let take=other===undefined||newer(key)
+   if(!remote.updated[key]&&!local.updated[key]){
+    if(group==='done'&&value)take=true
+    if(group==='words'&&value.next>(other?.next||0))take=true
+   }
+   if(group==='notes'&&other!==undefined&&other!==value){
+    const previous=base[id]
+    if(value===previous)take=false
+    else if(other===previous)take=true
+    else{
+     // Neither side is the common draft. Retain both instead of discarding an edit.
+     out.notes[id]=other.includes(value)?other:value.includes(other)?value:[other,value].filter(Boolean).join('\n\n— Other draft —\n\n')
+     out.updated[key]=Math.max(Date.now(),local.updated[key]||0,remote.updated[key]||0)+1
+     continue
+    }
+   }
+   if(take)out[group][id]=value
+  }
+ }
+ for(const [week,fields] of Object.entries(local.tests)){
+  const result=out.tests[week]??={}
+  for(const [field,value] of Object.entries(fields)){
+   const key='tests'+week+'.'+field
+   if(result[field]===undefined||newer(key)||(!remote.updated[key]&&!local.updated[key]&&value>result[field]))result[field]=value
+  }
+ }
+ for(const [date,entry] of Object.entries(local.days)){
+  const prev=out.days[date]??={cards:{}}
+  Object.assign(prev.cards,entry.cards)
+  if(entry.wrote)prev.wrote=true
+  if(prev.lesson===undefined&&entry.lesson!==undefined)prev.lesson=entry.lesson
+ }
+ for(const [key,t] of Object.entries(local.updated))out.updated[key]=Math.max(t,out.updated[key]||0)
+ return out
+}
+function encodeData(data){
+ const bytes=new TextEncoder().encode(JSON.stringify(data))
+ if(bytes.length>950000)throw Error('size')
+ let str=''
+ for(let i=0;i<bytes.length;i+=8192)str+=String.fromCharCode(...bytes.subarray(i,i+8192))
+ return btoa(str)
+}
+function decodeData(content){
+ const data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(content),c=>c.charCodeAt(0))))
+ if(!validData(data))throw Error('format')
+ return data
+}
+async function syncNow(){
+ if(!token)return
+ if(busy){again=true;return}
+ if(navigator.onLine===false){report('Offline · Will retry when connected');return}
+ if(document.activeElement?.tagName==='TEXTAREA'){
+  report('Sync pending · Finish practice or leave the journal to sync')
+  return
+ }
+ clearTimeout(timer);busy=true
+ const run=generation,auth=token
+ const request=async(url,body)=>{
+  if(run!==generation)throw Error('cancel')
+  return fetch(url,{method:body?'PUT':'GET',cache:'no-store',redirect:'error',
+   headers:{Authorization:'Bearer '+auth,Accept:'application/vnd.github+json','Content-Type':'application/json'},
+   signal:AbortSignal.timeout(20000),body:body?JSON.stringify(body):undefined})
+ }
+ report('Syncing…')
+ try{
+  const info=await request(progressRepo)
+  if(!info.ok)throw Error('access')
+  const repo=await info.json()
+  if(!repo.private||repo.full_name!=='Plugprogs/hibi-progress')throw Error('private')
+  for(let attempt=0;attempt<3;attempt++){
+   const reply=await request(syncFile)
+   if(!reply.ok&&reply.status!==404)throw Error('access')
+   const file=reply.ok?await reply.json():null
+   const remote=file?decodeData(file.content):null
+   if(run!==generation)return
+   if(document.activeElement?.tagName==='TEXTAREA'){again=true;return}
+   const before=JSON.stringify(dataOnly(s))
+   const merged=remote?mergeProgress(dataOnly(s),remote,s.syncedNotes):JSON.parse(before)
+   if(!validData(merged))throw Error('format')
+   if(JSON.stringify(merged)!==JSON.stringify(remote)){
+    const sent=await request(syncFile,{message:'Save Hibi progress',content:encodeData(merged),sha:file?.sha})
+    if(sent.status===409||sent.status===422)continue
+    if(!sent.ok)throw Error('access')
+   }
+   if(run!==generation)return
+   if(before!==JSON.stringify(dataOnly(s))||document.activeElement?.tagName==='TEXTAREA'){again=true;return}
+   const changed=before!==JSON.stringify(merged)
+   if(changed&&!localStorage.hibiBeforeSync)localStorage.hibiBeforeSync=JSON.stringify(dataOnly(s))
+   Object.assign(s,merged)
+   s.syncedNotes={...s.notes}
+   persist()
+   report('Synced · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}))
+   if(changed&&page!==6&&page!==4){
+    const y=window.scrollY
+    show(page);window.scrollTo(0,y)
+   }
+   return
+  }
+  throw Error('race')
+ }catch(e){
+  if(run!==generation)return
+  const errors={access:'Check token expiry, repository selection and Contents read/write access.',private:'Sync stopped. The progress repository must be private.',format:'Unexpected progress file. Sync stopped to protect your data.',size:'Progress exceeds the sync file size limit.',race:'Another device saved. Retrying shortly.'}
+  report(errors[e.message]||'Sync unavailable · Saved locally, will retry')
+  if(e.message==='race')again=true
+ }finally{
+  busy=false
+  if(again){again=false;queueSync(1500)}
+ }
+}
+window.addEventListener('online',()=>syncNow())
+window.addEventListener('pageshow',event=>{if(event.persisted)syncNow()})
+window.addEventListener('focus',()=>syncNow())
+window.addEventListener('focusout',e=>{if(e.target?.tagName==='TEXTAREA')queueSync(700)})
+setInterval(()=>{if(token&&!document.hidden&&!busy&&!$('syncKey')?.value)syncNow()},60000)
+
 const DAY=86400000
 function day(d=new Date()){return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY}
 function activity(){return s.days[day()]??={cards:{}}}
@@ -110,14 +294,15 @@ function schedule(v,ok,now){
 const all=lessons.flatMap(l=>l.words),count=()=>Object.values(s.done).filter(Boolean).length
 const btn=(label,action,c='')=>`<button class="${c}" onclick="${action}">${label}</button>`
 function show(n=0){
+ if(page===4&&n!==4&&token)queueSync(500)
  page=n
  $('nav').innerHTML=[5,0,2,1,3].map(j=>btn(['Lesson','Course','Review','Progress','','Today'][j],'show('+j+')',j===n||n===4&&j===2?'on':'')).join('')
- $('app').innerHTML=[lesson,course,review,progressPage,quiz,dashboard][n]()
+ $('app').innerHTML=[lesson,course,review,progressPage,quiz,dashboard,syncPanel][n]()
  window.scrollTo(0,0)
  if(n===4&&q.length)$('answer').focus()
 }
 function finishLesson(){
- s.done[s.i]=!s.done[s.i]
+ s.done[s.i]=!s.done[s.i];stamp('done'+s.i)
  if(s.done[s.i])activity().lesson=s.i
  save();show()
 }
@@ -131,6 +316,7 @@ function dashboard(){
  return `<article>${art}<div><em>${date}</em>
  <h1>${done?'Daily goal met':d?'Time to review':week>=0?'Ready for a check?':lessons[i].title}</h1>
  <p>${d?d+' due · Harder and overdue words first':week>=0?weeks[week][0]+' · Test your recall':'Week '+(w+1)+' · '+weeks[w][0]}</p>${action}</div></article>
+ <div class="row" style="margin-bottom:16px">${btn("Sync devices","syncScreen()")}<small role="status" id="syncBadge">${esc(syncMessage)}</small></div>
  <section class="stats"><div><strong>${streak()}</strong>Day streak</div><div><strong>${cards}</strong>Words today</div><div><strong>${d}</strong>Due now</div></section>
  <div class="grid"><section><em>Daily goal</em><h2>Eight words and a sentence</h2>
  <progress aria-label="Daily tasks" max="9" value="${Math.min(8,cards)+(writing?1:0)}"></progress>
@@ -142,7 +328,7 @@ function dashboard(){
  </section></div>
  <section><details style="border:0;padding:0"><summary>Install Hibi on your phone</summary>
  <p>On iPhone, open in Safari, tap Share, then Add to Home Screen. On Android, open in Chrome and select Install app or Add to Home screen from the menu.</p>
- <p>Open the installed app once online. Study data stays in this browser or app on this device. Audio may need a connection.</p></details>
+ <p>Open the installed app once online. Use Sync devices to connect your study history. Audio may need a connection.</p></details>
  <small id="offline">${offline}</small></section>`
 }
 function openWriting(i){go(i);const field=document.querySelector('textarea');field.focus();field.scrollIntoView({block:'center'})}
@@ -163,7 +349,7 @@ function refreshToday(){
 }
 window.addEventListener('focus',refreshToday)
 setInterval(refreshToday,60000)
-function go(i){s.i=i;save();show()}
+function go(i){s.i=i;stamp('i');save();show()}
 const art=`<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="253" cy="96" r="71" fill="#e86342"/><path fill="#83a89a" d="M0 220L160 57 340 220"/><path fill="#fffae9" d="M103 115L160 57 220 111 181 96 171 115 147 98 130 113 131 100Z"/><path fill="#428072" d="M0 220Q90 132 190 155T400 100V220"/><path fill="#164e45" d="M0 220Q125 218 235 173T400 157V220"/><path stroke="#164e45" stroke-width="8" d="M290 186l4 -102m55 88l-5 -88m-69 21h87m-98 -29q55 12 110 0"/><path stroke="#fff5de" stroke-width="5" stroke-linecap="round" d="M45 76h60m-31 -10h45m156 -26h66"/></svg>`
 function weekInfo(w){let tier=Math.floor(w/3);return `Speak for ${[1,2,3,5][tier]} min · Write ${[50,100,160,240][tier]} Japanese characters`}
 const kana=`おしごとはなんですか。 かいしゃいんです。あなたは？
@@ -224,7 +410,7 @@ ${journal(i)}<details><summary>Check your writing</summary>Circle each verb. Doe
 <section><h3>Ready to move on?</h3><p>Recall 7 of 8 words, answer without the script and finish your writing. Repeat weak parts tomorrow.</p>${btn(s.done[i]?'✓ Complete · Undo':'Mark complete','finishLesson()','go')} ${i<35?btn('Next →','go('+(i+1)+')'):btn('Final check','show(3)')}</section></div></div>`}
 function journal(id){return `<textarea lang="ja" aria-label="Japanese journal" placeholder="日本語で書いてみよう…" oninput="note('${id}',this)">${esc(s.notes[id])}</textarea><small id="c${id}">${size(s.notes[id])}</small>`}
 function size(v=''){return (v.match(/[一-龯々ぁ-んァ-ヶー]/g)||[]).length+' Japanese characters · Autosaves in this browser'}
-function note(id,e){s.notes[id]=e.value;if((e.value.match(/[一-龯々ぁ-んァ-ヶー]/g)||[]).length>=5)activity().wrote=true;$('c'+id).textContent=size(e.value);save()}
+function note(id,e){s.notes[id]=e.value;stamp('notes'+id);if((e.value.match(/[一-龯々ぁ-んァ-ヶー]/g)||[]).length>=5)activity().wrote=true;$('c'+id).textContent=size(e.value);save()}
 function say(t,rate=1){if(!window.speechSynthesis)return audioError();let u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=rate;u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))audioError()};speechSynthesis.cancel();speechSynthesis.speak(u)}
 function audioError(){$('notice').textContent='Audio unavailable. Enable a Japanese speech voice in your browser or system settings.'}
 function speak(slow){let l=lessons[s.i];say(l.a+'　'+l.b,slow?.65:.95)}
@@ -249,18 +435,21 @@ if(!missed.includes(k)){
 }
 schedule(v,ok,now)
 activity().cards[k]=true
-s.words[k]=v;if(!q.length&&mode!==undefined)s.tests[mode]={...s.tests[mode],score};save()
+s.words[k]=v;stamp('words'+k)
+if(!q.length&&mode!==undefined){s.tests[mode]={...s.tests[mode],score};stamp('tests'+mode+'.score')}
+save()
 $('feedback').innerHTML=`<div class="box">${ok?'Correct':'Target answer'}<div class="jp big">${a}</div>${r} · ${m}<br><small>Next review · ${new Date(v.next).toLocaleString()}</small></div>${btn('Listen','say(all['+k+'][1])')} ${btn(q.length?'Next →':'Results','show(4)','go')}`;$('feedback').lastElementChild.focus()}
 
 function passed(w){let t=s.tests[w];return t?.score>=20&&t.listen&&t.speak&&t.write}
 function progressPage(){return `<section><em>My progress</em><h1>${count()} / 36 lessons</h1><progress max="36" value="${count()}"></progress><p>${Object.keys(s.words).length} / 288 words seen · ${Object.values(s.words).filter(v=>v.level>=3).length} recalled on 3 scheduled reviews · ${weeks.filter((_,w)=>passed(w)).length} / 12 checks passed</p>
 <p>Pass with 20/24 target words and all three performance tasks. Repeat the weakest task after two days with different details. Ask a Japanese speaker to check clarity and natural phrasing when possible.</p>
-<small>Scores use exact target words and readings. Other translations may be valid. Speaking, listening and free writing are self-assessed. Data stays in this browser on this device.</small></section>
+<small>Scores use exact target words and readings. Other translations may be valid. Speaking, listening and free writing are self-assessed. Sync is optional. ${btn("Sync devices","syncScreen()")}</small></section>
 ${weeks.map(([t,m],w)=>`<section id="week${w}"><em>Week ${w+1} · ${passed(w)?'Passed':'Practice'}</em><h2>${t}</h2><p>${m}</p><p><b>${weekInfo(w)}</b></p>
 ${btn('Test 24 words','start(-1,'+w+')','go')} Latest · ${s.tests[w]?.score??'—'}/24
 ${Object.entries({listen:'I understood the main point and two details of a new short Japanese clip after two listens, then verified with captions.',speak:'I did the task without a script, answered two unexpected questions and asked for clarification in Japanese if needed.',write:'I wrote the target length from memory, checked my verbs and particles and revised the text.'}).map(([key,label])=>`<p><label><input type=checkbox ${s.tests[w]?.[key]?'checked':''} onchange="mark(${w},'${key}',this.checked)"> ${label}</label></p>`).join('')}
 ${journal('w'+w)}<details><summary>Lesson journal</summary>${[0,1,2].map(j=>{let i=w*3+j;return `<h3>${lessons[i].title}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(s.notes[i]||'No entry yet')}</p>${btn('Edit in lesson','go('+i+')')}`}).join('')}</details></section>`).join('')}`}
-function mark(w,k,b){s.tests[w]={...s.tests[w],[k]:b};save();checkWeek(w)}
+function mark(w,k,b){stamp('tests'+w+'.'+k);s.tests[w]={...s.tests[w],[k]:b};save();checkWeek(w)}
 function checkWeek(w){show(3);$('week'+w).scrollIntoView()}
 show(5)
+if(token)syncNow()
 </script></html>
