@@ -1,0 +1,266 @@
+<!doctype html><html lang="en"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hibi · Everyday Japanese</title>
+<meta name="theme-color" content="#17574b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hibi">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon-192.png">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f6ef;color:#173f38;font:16px/1.6 system-ui,sans-serif}main,header{width:min(1020px,93%);margin:auto}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between;padding:24px 0}strong{font-size:25px;letter-spacing:-1px}strong i{font-style:normal;background:#db5135;color:white;border-radius:50%;padding:7px 10px;font-size:21px}button,select,input,textarea{font:inherit;border:1px solid #d6ddd5;border-radius:12px;padding:10px 15px;background:white;color:inherit;max-width:100%}button,summary,select{cursor:pointer;font-weight:600}button:hover,summary:hover{background:#e0eee3}nav button{background:none;border:0}button.on,.go{color:white;background:#17574b}section,article{background:white;border-radius:20px;padding:clamp(16px,3vw,30px);margin-bottom:16px;border:1px solid #e2e5db}article{background:#f6dfba;position:relative;overflow:hidden;padding:32px;border:none}svg{position:absolute;right:0;bottom:0;width:42%;height:100%}article>div{position:relative;width:62%}h1,h2,h3,p{margin:0 0 12px}h1{font: bold clamp(32px,5vw,52px)/1.12 Georgia;letter-spacing:-1px;margin:10px 0}small,label{color:#55695f}em{font:700 12px system-ui;text-transform:uppercase;letter-spacing:1.6px;color:#974222}textarea{width:100%;min-height:125px}details{padding:12px 0;border-top:1px solid #eee}summary{padding:4px}progress{accent-color:#21725e;width:100%}.grid{display:grid;grid-template-columns:1.45fr 1fr;gap:16px}.jp{font:500 23px/1.8 'Yu Gothic',sans-serif}.big{font-size:36px}.box{background:#eef5ee;border-radius:14px;padding:16px;margin:12px 0}.card{text-align:center;padding:35px 8px}.card .row{justify-content:center}main{padding-bottom:70px}button{touch-action:manipulation}#notice{color:#a44224}a{color:inherit} @media(max-width:720px){.grid{display:block}article>div{width:100%}svg{opacity:.18;width:80%}nav{gap:1px}nav button{padding:9px}header{padding:16px 0}article{padding:20px}.jp{font-size:20px}.big{font-size:30px}}
+.stats{display:flex;justify-content:space-around;text-align:center;padding:14px;font-size:14px}
+.stats div{flex:1}.stats div+div{border-left:1px solid #dde5db}.stats strong{display:block;line-height:1.3}
+.task{width:100%;display:flex;align-items:center;text-align:left;gap:12px;margin:10px 0}
+.task b{background:#eef5ee;border-radius:10px;min-width:48px;padding:6px;text-align:center;color:#17574b}
+.card form{display:flex;gap:6px;justify-content:center}#answer{min-width:0}
+@media(max-width:720px){
+ header{gap:14px}header strong{font-size:21px}nav{width:100%;display:flex;flex-wrap:nowrap;justify-content:space-between}
+ nav button{padding:9px 3px;font-size:clamp(12px,3.6vw,16px);flex:auto;min-height:44px}
+ .row button,section button{min-height:44px}main{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+ .task{padding:8px}.stats{font-size:13px}article svg{opacity:1;width:48%;height:auto}article>div{width:100%}article a,article button{box-shadow:0 0 0 2px #f6dfba}
+ article{padding-bottom:65px}article p{width:85%}
+}
+</style>
+<header><strong><i>日</i> Hibi <small> / Everyday Japanese</small></strong><nav id="nav"></nav></header><main><div id="notice"></div><div id="app"></div></main>
+<script>
+const weeks=`Meeting people|Meet a neighbor. Introduce yourself, ask about their life and find one thing in common.
+Daily rhythms|Compare a weekday with yesterday. Ask about a partner’s routine and summarize their answer.
+Around town|Help a visitor find a café, take a train and order lunch within a budget.
+Making plans|Arrange an outing. Handle a refusal and agree on a new time and meeting place.
+At home|Talk a guest through cooking dinner, sharing chores and following two house rules.
+Stories|Tell a friend about a trip that went wrong. Explain the sequence and answer two follow-ups.
+Troubleshooting|Call about a lost bag, describe it and confirm what you should do next.
+Work and study|Give a project update, explain a delay and negotiate a new deadline.
+Choices|Compare two places to live, justify your choice and respond to a disagreement.
+Relationships|Resolve a misunderstanding. Explain feelings, apologize and suggest a compromise.
+News and change|Summarize a short Japanese news item. Separate what you heard from your own prediction.
+Independent conversation|Explain a personal change, weigh alternatives, handle an unexpected objection and agree on a plan.`.split('\n').map(x=>x.split('|'))
+const lessons=`First conversations|Use noun + です for identity. Add か to ask politely. Drop 私は when the subject is clear.|お仕事は何ですか。|会社員です。あなたは？|What do you do? / I work for a company. And you?|Introduce yourself with your name and role, then ask a question.|私/わたし/I 名前/なまえ/name 仕事/しごと/work 何/なん/what-before-です 会社員/かいしゃいん/company-employee 学生/がくせい/student はじめまして/nice-to-meet-you よろしくお願いします/よろしくおねがいします/pleased-to-meet-you
+Where you live|Place + から marks origin. Place + に住んでいます describes residence.|どこから来ましたか。|東京から来ました。今は大阪に住んでいます。|Where are you from? / I came from Tokyo. Now I live in Osaka.|Contrast your hometown with where you live now.|どこ/where 来る/くる/come 今/いま/now 住む/すむ/live ここ/here そこ/there 近く/ちかく/nearby 家/いえ/house
+Finding common ground|Use が好きです for likes and も for shared interests.|何が好きですか。|映画が好きです。音楽も好きです。|What do you like? / I like movies and music too.|Describe two interests and ask what a friend likes.|好き/すき/liked 映画/えいが/movie 音楽/おんがく/music 本/ほん/book 友達/ともだち/friend よく/often 見る/みる/watch 聞く/きく/listen
+Morning routine|Attach に to a clock time. For polite verbs replace る in 起きる with ます and change 行く to 行きます.|毎朝何時に起きますか。|七時に起きます。八時に仕事に行きます。|What time do you get up every morning? / At seven. I go to work at eight.|Give a timeline from waking up to going to bed.|毎朝/まいあさ/every-morning 何時/なんじ/what-time 起きる/おきる/get-up 行く/いく/go 寝る/ねる/sleep 夜/よる/night 毎日/まいにち/every-day 帰る/かえる/go-home
+Food habits|Mark the object with を and the action location with で. Use ません for polite negatives.|朝ご飯はどこで食べますか。|家で食べます。コーヒーは飲みません。|Where do you eat breakfast? / At home. I don’t drink coffee.|Describe what you usually eat and what you avoid.|朝ご飯/あさごはん/breakfast 食べる/たべる/eat 飲む/のむ/drink 水/みず/water ご飯/ごはん/rice-or-meal いつも/always 時々/ときどき/sometimes 昼/ひる/noon
+Yesterday|Change ます to ました for past or ませんでした for negative past. する becomes しました.|昨日は何をしましたか。|少し勉強しました。外には出ませんでした。|What did you do yesterday? / Studied a little. I didn’t go out.|Contrast yesterday’s activities with today’s.|昨日/きのう/yesterday 今日/きょう/today する/do 少し/すこし/a-little 勉強/べんきょう/study 外/そと/outside 出る/でる/leave 休む/やすむ/rest
+Directions|Use place + にあります for things and います for people. Connect landmarks with の.|駅はどこですか。|銀行の右にあります。|Where is the station? / To the right of the bank.|Describe where three places are relative to your home.|駅/えき/station 銀行/ぎんこう/bank 右/みぎ/right 左/ひだり/left 前/まえ/front 後ろ/うしろ/behind ある/exist-thing いる/exist-person
+Getting there|Use transport + で and destination + まで. Ask どのくらい for duration.|駅まで歩いてどのくらいかかりますか。|十分ぐらいです。バスでも行けますよ。|How long on foot to the station? / About ten minutes. You can also take a bus.|Explain two routes and how long each takes.|歩く/あるく/walk どのくらい/how-long かかる/take-time 電車/でんしゃ/train 乗る/のる/board 降りる/おりる/get-off 道/みち/road 分/ふん/minute-unit
+Ordering lunch|これ points nearby, それ near the listener. Use item + をください to order.|これはいくらですか。|五百円です。じゃ、それを二つください。|How much is this? / 500 yen. / Then two of those please.|Script an order for two items and confirm the price.|これ/this それ/that いくら/how-much 円/えん/yen 二つ/ふたつ/two-items 一つ/ひとつ/one-item お願いします/おねがいします/please 安い/やすい/inexpensive
+Invitations|Verb stem + ませんか invites. Respond with ましょう to suggest doing it together.|明日一緒に映画を見ませんか。|いいですね。行きましょう。|Want to see a movie tomorrow? / Sounds good. Let’s go.|Invite someone to a weekend activity and reply.|明日/あした/tomorrow 一緒に/いっしょに/together いい/good 週末/しゅうまつ/weekend 予定/よてい/plans 会う/あう/meet 遊ぶ/あそぶ/hang-out 暇/ひま/free-time
+Rescheduling|Soften refusal with ちょっと… and propose an alternative using なら.|土曜日はどうですか。|土曜日はちょっと…。日曜日なら大丈夫です。|How about Saturday? / Saturday’s tricky. Sunday works.|Politely turn down an invitation and offer another day.|土曜日/どようび/Saturday 日曜日/にちようび/Sunday どう/how ちょっと/a-bit 大丈夫/だいじょうぶ/okay 忙しい/いそがしい/busy 来週/らいしゅう/next-week いつ/when
+Meeting up|Use the て form + ください for requests. 待つ→待って, 書く→書いて, 見る→見て, する→して.|どこで待ち合わせますか。|駅の前で待ってください。すぐ行きます。|Where shall we meet? / Please wait outside the station. I’ll be right there.|Text someone where to wait and what to do if you are late.|待つ/まつ/wait 待ち合わせる/まちあわせる/arrange-to-meet すぐ/right-away 遅れる/おくれる/be-late 電話/でんわ/phone 着く/つく/arrive 先に/さきに/first もうすぐ/very-soon
+Cooking together|Chain actions with て, putting tense on the last verb. 切る→切って, 飲む→飲んで, 話す→話して.|まず何をしますか。|野菜を洗って、切って、鍋に入れます。|What do we do first? / Wash the vegetables, cut them and put them in the pot.|Explain a simple recipe in order.|まず/first-of-all 野菜/やさい/vegetables 洗う/あらう/wash 切る/きる/cut 鍋/なべ/pot 入れる/いれる/put-in 作る/つくる/make 肉/にく/meat
+Sharing chores|Use ている for ongoing action. In casual speech ている often becomes てる.|今何してる？|掃除してる。ちょっと手伝ってくれる？|What are you doing? / Cleaning. Can you help a bit?|Describe a busy household and ask for help.|掃除/そうじ/cleaning 手伝う/てつだう/help 部屋/へや/room 洗濯/せんたく/laundry 片付ける/かたづける/tidy-up 家族/かぞく/family 終わる/おわる/finish まだ/still-or-yet
+House rules|Ask permission with てもいいですか. Use ないでください to ask someone to refrain. 置く→置かない.|ここに置いてもいいですか。|はい。でも、ドアの前には置かないでください。|Can I put it here? / Yes, but please keep the doorway clear.|Write two permissions and two restrictions for guests.|置く/おく/put 使う/つかう/use 開ける/あける/open 閉める/しめる/close 入る/はいる/enter 靴/くつ/shoes でも/but もちろん/of-course
+Travel memories|Change て to た or で to だ for plain past. Add ことがある to talk about experience. 行く→行った.|北海道に行ったことある？|うん、一度行ったよ。雪がすごかった。|Been to Hokkaido? / Yes, once. The snow was incredible.|Describe a trip and an experience you have never had.|旅行/りょこう/travel 一度/いちど/once 雪/ゆき/snow すごい/amazing 海/うみ/sea 山/やま/mountain 去年/きょねん/last-year 初めて/はじめて/for-the-first-time
+A day out|List sample activities with past form + り repeated, ending in する. For past い adjectives replace い with かった.|休みはどうだった？|写真を撮ったり、泳いだりしたよ。楽しかった。|How was your break? / I took photos and swam among other things. It was fun.|Describe a day out and how it felt.|休み/やすみ/day-off 写真/しゃしん/photo 撮る/とる/take-photo 泳ぐ/およぐ/swim 楽しい/たのしい/fun 暑い/あつい/hot-weather 寒い/さむい/cold-weather 疲れる/つかれる/get-tired
+Unexpected events|Use たら for what happened upon doing something. てしまった marks completion or regret, often shortened to ちゃった.|駅に着いたら、もう電車が出てたんだ。|それで、どうしたの？|When I arrived the train had already left. / So what did you do?|Tell a mishap, its cause and what happened next.|もう/already それで/so-then 忘れる/わすれる/forget 間に合う/まにあう/be-on-time 急ぐ/いそぐ/hurry 結局/けっきょく/in-the-end 雨/あめ/rain 降る/ふる/fall-rain
+Lost property|Put a plain clause directly before a noun to identify it. 昨日買った modifies かばん.|どんなかばんですか。|昨日買った黒いかばんです。中に財布が入っています。|What kind of bag? / A black bag I bought yesterday. There’s a wallet inside.|Describe a missing object, its contents and where you last saw it.|どんな/what-kind 黒い/くろい/black かばん/bag 買う/かう/buy 中/なか/inside 財布/さいふ/wallet なくす/lose 探す/さがす/look-for
+Asking for advice|Use plain verb + んです to explain a situation. Ask what to do with どうすればいいですか.|鍵が見つからないんです。どうすればいいですか。|受付で聞いてみてください。|I can’t find my key. What should I do? / Try asking at reception.|Explain a problem and suggest two things to try using てみる.|鍵/かぎ/key 見つかる/みつかる/be-found 受付/うけつけ/reception 困る/こまる/be-in-trouble 調べる/しらべる/check 分かる/わかる/understand 教える/おしえる/tell-or-teach もう一度/もういちど/once-more
+Confirming details|Use たほうがいい for advice and なくてもいい for no obligation. Replace final い of ない with くてもいい.|今日取りに行ったほうがいいですか。|急がなくてもいいですよ。明日でも大丈夫です。|Should I collect it today? / No rush. Tomorrow works too.|Write a call confirming when to collect something and what to bring.|取る/とる/take 持つ/もつ/hold 必要/ひつよう/necessary 確認/かくにん/confirmation 連絡/れんらく/contact 明後日/あさって/day-after-tomorrow 時間/じかん/time 場所/ばしょ/place
+Reporting progress|Pair もう with past for completed work and まだ with ていない for unfinished work.|もう資料を送りましたか。|まだ送っていません。今、確認しています。|Have you sent the materials yet? / Not yet. I’m checking them now.|Report what is done, in progress and outstanding.|資料/しりょう/materials 送る/おくる/send 会議/かいぎ/meeting 書く/かく/write 読む/よむ/read 始める/はじめる/start 準備/じゅんび/preparation メール/email
+Explaining delays|Give a reason with plain verb + ので. Use そうです after a verb stem for appearances. 遅れます→遅れそうです.|電車が止まったので、少し遅れそうです。|分かりました。気をつけて来てください。|My train stopped so I’ll probably be late. / Understood. Take care on your way.|Write a polite delay message with a reason and new arrival time.|止まる/とまる/stop 遅い/おそい/late 早い/はやい/early 理由/りゆう/reason 申し訳ありません/もうしわけありません/my-apologies 気をつける/きをつける/be-careful 変更/へんこう/change-of-plan 多分/たぶん/probably
+Negotiating deadlines|までに gives a deadline. For ability change 書く to 書ける, 食べる to 食べられる and する to できる.|金曜日までにできますか。|月曜日までなら、必ず出せます。|Can you do it by Friday? / If Monday works I can definitely submit it.|Negotiate a deadline and explain what you can deliver.|金曜日/きんようび/Friday 月曜日/げつようび/Monday 必ず/かならず/without-fail 出す/だす/submit できる/can 難しい/むずかしい/difficult 締め切り/しめきり/deadline 間/あいだ/interval
+Comparing options|AよりBのほうが means B is more than A. Use どっち casually for two choices.|どっちの町が住みやすい？|こっちのほうが静かだし、家賃も安いよ。|Which town is easier to live in? / This one is quieter and rent is cheap too.|Compare two neighborhoods using three criteria.|どっち/which-of-two こっち/this-way 町/まち/town 静か/しずか/quiet 家賃/やちん/rent 便利/べんり/convenient 高い/たかい/expensive 広い/ひろい/spacious
+Giving opinions|Use plain form + と思う for opinions. Keep だ after nouns and な adjectives. Add し to list reasons.|駅の近くがいいと思う？|うん、便利だし、店も多いしね。|Think near the station is good? / Yeah, it’s convenient and there are plenty of shops.|Recommend an area with two reasons and a drawback.|思う/おもう/think 店/みせ/shop 多い/おおい/many 少ない/すくない/few 遠い/とおい/far 近い/ちかい/near 車/くるま/car 生活/せいかつ/daily-life
+Disagreeing gently|Acknowledge a point with 確かに. Use plain form + けど to qualify it and かもしれない for uncertainty.|確かに便利だけど、夜はうるさいかもしれないね。|じゃあ、夜にも行ってみよう。|True, it’s convenient, but it might be noisy at night. / Let’s try going at night too.|Respond to a recommendation with a concern and a way to test it.|確かに/たしかに/certainly うるさい/noisy 心配/しんぱい/worry 問題/もんだい/problem 考える/かんがえる/consider 決める/きめる/decide 選ぶ/えらぶ/choose やっぱり/after-all
+Checking in|Use adjective stem + そう for visible signs. 忙しい→忙しそう. Ask どうしたの with someone you know.|元気がなさそうだけど、どうしたの？|最近あまり眠れなくて…。|You seem down. What’s wrong? / I haven’t been sleeping well lately.|Check in with a friend, explain a feeling and offer support.|元気/げんき/well 最近/さいきん/recently 眠る/ねむる/sleep-soundly あまり/not-very 悲しい/かなしい/sad 嬉しい/うれしい/happy 気持ち/きもち/feeling 話す/はなす/talk
+Clearing things up|Use plain past + と思っていた for a previous belief. Apologize using て + ごめん.|ごめん、約束は明日だと思ってた。|そうだったんだ。ずっと待ってたよ。|Sorry, I thought we were meeting tomorrow. / Oh, I see. I waited ages.|Apologize, clarify a misunderstanding and offer to make up for it.|ごめん/sorry 約束/やくそく/arrangement ずっと/all-along 勘違い/かんちがい/misunderstanding 本当/ほんとう/truth 怒る/おこる/get-angry 言う/いう/say 違う/ちがう/differ
+Finding a compromise|Use てくれる for a favor someone does for you. てもらえる asks if you can receive that favor.|次から早めに連絡してもらえる？|うん、そうするね。待ってくれてありがとう。|Could you let me know earlier next time? / Yes, I will. Thanks for waiting.|Write both sides of a compromise and thank the other person.|次/つぎ/next 早めに/はやめに/a-bit-early ありがとう/thanks お互い/おたがい/each-other 助かる/たすかる/be-helped くれる/give-to-me もらう/receive 一人で/ひとりで/alone
+Passing on news|Use plain sentence + そうです for hearsay. Casual って can mark reported speech.|駅前に新しい店ができるそうですよ。|いつ開くって？|I hear a new shop is opening by the station. / When did they say it opens?|Relay two facts from a local story and ask about a missing detail.|駅前/えきまえ/station-area 新しい/あたらしい/new 開く/あく/open-intransitive ニュース/news 来月/らいげつ/next-month 今年/ことし/this-year 人/ひと/person 増える/ふえる/increase
+Describing change|Use くなる for い adjectives and になる for nouns or な adjectives. てきた describes change up to now.|最近、人が増えてきたね。|うん、前よりにぎやかになったね。|More people lately, huh? / Yes, it’s gotten livelier than before.|Describe how your town has changed and one consequence.|にぎやか/lively なる/become 変わる/かわる/change 減る/へる/decrease 昔/むかし/long-ago 値段/ねだん/price 上がる/あがる/rise 下がる/さがる/fall
+What might happen|Use condition + と for predictable consequences. Use たら to explore a specific possibility.|家賃が上がったら、どうする？|もっと安い所に引っ越すかもしれない。|If rent goes up what will you do? / I might move somewhere cheaper.|Predict two consequences of a change and how you would adapt.|もっと/more 所/ところ/place 引っ越す/ひっこす/move-house 将来/しょうらい/future もし/if きっと/surely 続く/つづく/continue お金/おかね/money
+Building habits|Verb + ようにしている describes a deliberate habit. Potential + ようになった describes acquired ability.|日本語が話せるようになったね。|毎日少しでも話すようにしてるんだ。|You’ve learned to speak Japanese! / I make a point of speaking at least a little every day.|Explain a skill you gained and the habit behind it.|日本語/にほんご/Japanese 練習/れんしゅう/practice 覚える/おぼえる/memorize 意味/いみ/meaning 言葉/ことば/word 自分/じぶん/oneself 毎週/まいしゅう/every-week 続ける/つづける/keep-doing
+Weighing tradeoffs|Use ても for even if and plain verb + ために for an intended purpose. Stem + たい expresses a wish.|忙しくても続けたい？|うん、もっと自然に話すために練習したい。|Want to keep going even if busy? / Yes, I want to practice to speak more naturally.|Defend a goal against two objections and offer a fallback.|自然に/しぜんに/naturally 目標/もくひょう/goal 経験/けいけん/experience 大切/たいせつ/important 方法/ほうほう/method 無理/むり/impossible 他/ほか/other 例えば/たとえば/for-example
+Agreeing on a plan|Verb + つもり marks intention. Verb + ことにする marks a decision. Summarize with つまり and check agreement.|これからどうするつもり？|週に一度、友達と日本語で話すことにしたよ。|What do you intend to do next? / I’ve decided to speak Japanese with a friend once a week.|Summarize a decision, reasons, risks and next steps. Ask for feedback.|これから/from-now-on 週/しゅう/week つまり/in-short 意見/いけん/opinion 相談/そうだん/consultation 実は/じつは/actually 一番/いちばん/most 最後/さいご/end`.split('\n').map(line=>{let [title,tip,a,b,en,write,words]=line.split('|');return {title,tip,a,b,en,write,words:words.split(' ').map(w=>{let p=w.split('/');return [p[0],p.at(-2),p.at(-1).replaceAll('-',' ')]})}})
+
+const $=id=>document.getElementById(id),esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let s={i:0,words:{},done:{},notes:{},tests:{},days:{}},page=0,q=[],result='',total=0
+try{Object.assign(s,JSON.parse(localStorage.hibi1||'{}'))}catch{$('notice').textContent='Storage unavailable. Keep a copy of your journal.'}
+function save(){try{localStorage.hibi1=JSON.stringify(s)}catch{$('notice').textContent='Storage unavailable. Changes last only this session.'}}
+const DAY=86400000
+function day(d=new Date()){return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY}
+function activity(){return s.days[day()]??={cards:{}}}
+function streak(){
+ let i=day(),n=0
+ if(!s.days[i])i--
+ while(s.days[i--])n++
+ return n
+}
+function priority(k,now){
+ const v=s.words[k]
+ return (now-v.next)/DAY+Math.min(4,v.lapses||0)*.6+1/(1+v.level)
+}
+function ranked(keys){
+ const now=Date.now()
+ return keys.sort((a,b)=>priority(b,now)-priority(a,now)||s.words[a].next-s.words[b].next)
+}
+function due(){return ranked(Object.keys(s.words).map(Number).filter(k=>s.words[k].next<=Date.now()))}
+function weak(){return ranked(Object.keys(s.words).map(Number).filter(k=>s.words[k].lapses&&s.words[k].level<3))}
+function schedule(v,ok,now){
+ if(!ok){
+  v.lapses=(v.lapses||0)+1
+  v.level=0
+  v.next=now+600000
+ }else if(v.next<=now){
+  const base=[1,3,7,14,30,60][Math.min(5,v.level)]
+  const penalty=Math.min(4,v.lapses||0)/Math.max(1,v.level)
+  v.next=now+Math.round(DAY*base/(1+penalty))
+  v.level++
+ }
+ return v
+}
+const all=lessons.flatMap(l=>l.words),count=()=>Object.values(s.done).filter(Boolean).length
+const btn=(label,action,c='')=>`<button class="${c}" onclick="${action}">${label}</button>`
+function show(n=0){
+ page=n
+ $('nav').innerHTML=[5,0,2,1,3].map(j=>btn(['Lesson','Course','Review','Progress','','Today'][j],'show('+j+')',j===n||n===4&&j===2?'on':'')).join('')
+ $('app').innerHTML=[lesson,course,review,progressPage,quiz,dashboard][n]()
+ window.scrollTo(0,0)
+ if(n===4&&q.length)$('answer').focus()
+}
+function finishLesson(){
+ s.done[s.i]=!s.done[s.i]
+ if(s.done[s.i])activity().lesson=s.i
+ save();show()
+}
+function dashboard(){
+ const d=due().length,t=s.days[day()],cards=Object.keys(t?.cards||{}).length
+ const next=lessons.findIndex((l,i)=>!s.done[i]),i=s.done[s.i]&&next>=0?next:s.i
+ const w=Math.floor(i/3),week=weeks.findIndex((_,j)=>!passed(j)&&[0,1,2].every(k=>s.done[j*3+k]))
+ const writing=t?.wrote,done=cards>=8&&writing,focus=weak()
+ const date=new Date().toLocaleDateString('en',{weekday:'long',month:'long',day:'numeric'})
+ const action=d?btn('Review '+Math.min(24,d)+' words →','start(-1)','go'):week>=0?btn('Week '+(week+1)+' check →','checkWeek('+week+')','go'):btn((next<0?'Revisit':'Open')+' lesson →','go('+i+')','go')
+ return `<article>${art}<div><em>${date}</em>
+ <h1>${done?'Daily goal met':d?'Time to review':week>=0?'Ready for a check?':lessons[i].title}</h1>
+ <p>${d?d+' due · Harder and overdue words first':week>=0?weeks[week][0]+' · Test your recall':'Week '+(w+1)+' · '+weeks[w][0]}</p>${action}</div></article>
+ <section class="stats"><div><strong>${streak()}</strong>Day streak</div><div><strong>${cards}</strong>Words today</div><div><strong>${d}</strong>Due now</div></section>
+ <div class="grid"><section><em>Daily goal</em><h2>Eight words and a sentence</h2>
+ <progress aria-label="Daily tasks" max="9" value="${Math.min(8,cards)+(writing?1:0)}"></progress>
+ <button class="task" onclick="${d?'start(-1)':'go('+i+');start('+i+')'}"><b>${cards>=8?'✓':cards+'/8'}</b>Practice eight different words</button>
+ <button class="task" onclick="openWriting(${i})"><b>${writing?'✓':'あ'}</b>Write a sentence in Japanese</button>
+ <small>Type five or more Japanese characters in a journal. Practice a word, write or finish a lesson to keep your streak.</small>
+ </section><section><em>Study plan · ${count()}/36</em><h2>${lessons[i].title}</h2><p>${lessons[i].write}</p>
+ ${btn('Go to lesson','go('+i+')')} ${focus.length?btn('Weak words · '+Math.min(8,focus.length),'start(-2)'):''}
+ </section></div>
+ <section><details style="border:0;padding:0"><summary>Install Hibi on your phone</summary>
+ <p>On iPhone, open in Safari, tap Share, then Add to Home Screen. On Android, open in Chrome and select Install app or Add to Home screen from the menu.</p>
+ <p>Open the installed app once online. Study data stays in this browser or app on this device. Audio may need a connection.</p></details>
+ <small id="offline">${offline}</small></section>`
+}
+function openWriting(i){go(i);const field=document.querySelector('textarea');field.focus();field.scrollIntoView({block:'center'})}
+let offline='Open the published site over HTTPS for offline study.'
+if(location.protocol==='https:'&&'serviceWorker' in navigator){
+ offline='Preparing offline lessons…'
+ const status=text=>{offline=text;if($('offline'))$('offline').textContent=text}
+ navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready)
+ .then(()=>status('Offline lessons ready · Progress saved on this device'))
+ .catch(()=>status('Offline setup unavailable. Reopen online to retry.'))
+}
+function refreshToday(){
+ if(page!==5&&page!==2)return
+ const y=window.scrollY,open=document.querySelector('details[open]')
+ $('app').innerHTML=page===5?dashboard():review()
+ if(open&&page===5)document.querySelector('details').open=true
+ window.scrollTo(0,y)
+}
+window.addEventListener('focus',refreshToday)
+setInterval(refreshToday,60000)
+function go(i){s.i=i;save();show()}
+const art=`<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="253" cy="96" r="71" fill="#e86342"/><path fill="#83a89a" d="M0 220L160 57 340 220"/><path fill="#fffae9" d="M103 115L160 57 220 111 181 96 171 115 147 98 130 113 131 100Z"/><path fill="#428072" d="M0 220Q90 132 190 155T400 100V220"/><path fill="#164e45" d="M0 220Q125 218 235 173T400 157V220"/><path stroke="#164e45" stroke-width="8" d="M290 186l4 -102m55 88l-5 -88m-69 21h87m-98 -29q55 12 110 0"/><path stroke="#fff5de" stroke-width="5" stroke-linecap="round" d="M45 76h60m-31 -10h45m156 -26h66"/></svg>`
+function weekInfo(w){let tier=Math.floor(w/3);return `Speak for ${[1,2,3,5][tier]} min · Write ${[50,100,160,240][tier]} Japanese characters`}
+const kana=`おしごとはなんですか。 かいしゃいんです。あなたは？
+どこからきましたか。 とうきょうからきました。いまはおおさかにすんでいます。
+なにがすきですか。 えいががすきです。おんがくもすきです。
+まいあさなんじにおきますか。 しちじにおきます。はちじにしごとにいきます。
+あさごはんはどこでたべますか。 いえでたべます。コーヒーはのみません。
+きのうはなにをしましたか。 すこしべんきょうしました。そとにはでませんでした。
+えきはどこですか。 ぎんこうのみぎにあります。
+えきまであるいてどのくらいかかりますか。 じゅっぷんぐらいです。バスでもいけますよ。
+これはいくらですか。 ごひゃくえんです。じゃ、それをふたつください。
+あしたいっしょにえいがをみませんか。 いいですね。いきましょう。
+どようびはどうですか。 どようびはちょっと…。にちようびならだいじょうぶです。
+どこでまちあわせますか。 えきのまえでまってください。すぐいきます。
+まずなにをしますか。 やさいをあらって、きって、なべにいれます。
+いまなにしてる？ そうじしてる。ちょっとてつだってくれる？
+ここにおいてもいいですか。 はい。でも、ドアのまえにはおかないでください。
+ほっかいどうにいったことある？ うん、いちどいったよ。ゆきがすごかった。
+やすみはどうだった？ しゃしんをとったり、およいだりしたよ。たのしかった。
+えきについたら、もうでんしゃがでてたんだ。 それで、どうしたの？
+どんなかばんですか。 きのうかったくろいかばんです。なかにさいふがはいっています。
+かぎがみつからないんです。どうすればいいですか。 うけつけできいてみてください。
+きょうとりにいったほうがいいですか。 いそがなくてもいいですよ。あしたでもだいじょうぶです。
+もうしりょうをおくりましたか。 まだおくっていません。いま、かくにんしています。
+でんしゃがとまったので、すこしおくれそうです。 わかりました。きをつけてきてください。
+きんようびまでにできますか。 げつようびまでなら、かならずだせます。
+どっちのまちがすみやすい？ こっちのほうがしずかだし、やちんもやすいよ。
+えきのちかくがいいとおもう？ うん、べんりだし、みせもおおいしね。
+たしかにべんりだけど、よるはうるさいかもしれないね。 じゃあ、よるにもいってみよう。
+げんきがなさそうだけど、どうしたの？ さいきんあまりねむれなくて…。
+ごめん、やくそくはあしただとおもってた。 そうだったんだ。ずっとまってたよ。
+つぎからはやめにれんらくしてもらえる？ うん、そうするね。まってくれてありがとう。
+えきまえにあたらしいみせができるそうですよ。 いつあくって？
+さいきん、ひとがふえてきたね。 うん、まえよりにぎやかになったね。
+やちんがあがったら、どうする？ もっとやすいところにひっこすかもしれない。
+にほんごがはなせるようになったね。 まいにちすこしでもはなすようにしてるんだ。
+いそがしくてもつづけたい？ うん、もっとしぜんにはなすためにれんしゅうしたい。
+これからどうするつもり？ しゅうにいちど、ともだちとにほんごではなすことにしたよ。`.split('\n')
+function ink(e){
+let c=e.target,r=c.getBoundingClientRect(),ctx=c.getContext('2d'),x=(e.clientX-r.left)*c.width/r.width,y=(e.clientY-r.top)*c.height/r.height
+if(e.type==='pointerdown'){c.setPointerCapture(e.pointerId);ctx.beginPath();ctx.moveTo(x,y)}
+else if(!c.hasPointerCapture(e.pointerId))return
+ctx.strokeStyle='#173f38';ctx.lineWidth=6;ctx.lineCap='round';ctx.lineTo(x,y);ctx.stroke()
+}
+function lesson(){
+let i=s.i,l=lessons[i],w=Math.floor(i/3),seen=l.words.filter((_,j)=>s.words[i*8+j]).length
+return `<article>${art}<div><em>Week ${w+1} / 12 · Lesson ${i%3+1} / 3</em><h1>${l.title}</h1><p>${weeks[w][0]} · 8 words · 60 min</p>${btn('Practice words →','start('+i+')','go')} ${btn('Review · '+due().length,'show(2)')}</div></article>
+<div class="grid"><div><section><em>01 / Listen & speak · 15 min</em><h2>Join the conversation</h2>
+${btn('▷ Listen','speak(0)')} ${btn('▷ Slow','speak(1)')}
+<div class="box jp" lang="ja">${l.a}<br>${l.b}</div><details><summary>Kana reading</summary><span lang="ja">${kana[i].replace(" ","<br>")}</span></details><details><summary>English meaning</summary>${l.en}</details><p>${l.tip}</p><small>Listen with the text covered. Repeat each line in rhythm, then play both roles from memory. Swap in three details from your own life.</small></section>
+<section><em>02 / Recall · 15 min</em><h2>Everyday words</h2><p>Say each word from English, then type it. Tap a word to hear it.</p>
+${l.words.map(([a,r,m],j)=>`<div class="row" style="margin:9px 0">${btn(a,'say(all['+(i*8+j)+'][1])')}<small>${a===r?'':r}</small> ${m}</div>`).join('')}${btn('Practice · '+seen+'/8 seen','start('+i+')','go')}</section></div>
+<div><section><em>Today’s route</em><h2>${count()} of 36 lessons</h2><progress max="36" value="${count()}"></progress><p>Start with 10 minutes of due reviews. Use the Course tab for the weekly plan.</p>${btn('Weekly plan','show(1)')}</section>
+<section><em>03 / Write · 20 min</em><h2>Make it yours</h2><p>${l.write}</p><p>Handwrite the exchange, cover it and rewrite it. Compare kana, kanji and particles. Then draft your own response below using three new words.</p>
+<details><summary>Handwriting pad</summary><small>Copy one character per square. Clear and retry from memory. This scratch pad resets when you leave the lesson.</small>
+<canvas width="900" height="300" style="width:100%;touch-action:none;border:1px solid #ccc;background:repeating-linear-gradient(90deg,#dae4dc 0 1px,transparent 1px 16.6667%),linear-gradient(#fafaf6 49.7%,#dae4dc 50%,#fafaf6 50.3%)" onpointerdown="ink(event)" onpointermove="ink(event)"></canvas><button onclick="this.previousElementSibling.width=900">Clear pad</button></details>
+${journal(i)}<details><summary>Check your writing</summary>Circle each verb. Does its tense match your meaning? Check particles against the dialogue. Keep the same level of politeness. Read aloud and rewrite one sentence without looking.</details></section>
+<section><h3>Ready to move on?</h3><p>Recall 7 of 8 words, answer without the script and finish your writing. Repeat weak parts tomorrow.</p>${btn(s.done[i]?'✓ Complete · Undo':'Mark complete','finishLesson()','go')} ${i<35?btn('Next →','go('+(i+1)+')'):btn('Final check','show(3)')}</section></div></div>`}
+function journal(id){return `<textarea lang="ja" aria-label="Japanese journal" placeholder="日本語で書いてみよう…" oninput="note('${id}',this)">${esc(s.notes[id])}</textarea><small id="c${id}">${size(s.notes[id])}</small>`}
+function size(v=''){return (v.match(/[一-龯々ぁ-んァ-ヶー]/g)||[]).length+' Japanese characters · Autosaves in this browser'}
+function note(id,e){s.notes[id]=e.value;if((e.value.match(/[一-龯々ぁ-んァ-ヶー]/g)||[]).length>=5)activity().wrote=true;$('c'+id).textContent=size(e.value);save()}
+function say(t,rate=1){if(!window.speechSynthesis)return audioError();let u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=rate;u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))audioError()};speechSynthesis.cancel();speechSynthesis.speak(u)}
+function audioError(){$('notice').textContent='Audio unavailable. Enable a Japanese speech voice in your browser or system settings.'}
+function speak(slow){let l=lessons[s.i];say(l.a+'　'+l.b,slow?.65:.95)}
+function course(){return `<section><em>12-week intensive · 6 days a week</em><h1>Course map</h1>
+<p>Start here if you read kana and know basic greetings. If kana slows you down, spend ten minutes daily reading the word list aloud and copying its readings. Use a Japanese keyboard for typing.</p>
+<p><b>Days 1, 3 and 5</b> · One lesson each. Already comfortable? Try the weekly check cold and skip ahead if you pass.</p>
+<p><b>Days 2 and 4</b> · Review for 10 minutes. Listen to a short everyday Japanese clip for 20 minutes, first without captions and then with Japanese captions. Repeat five lines. Spend 20 minutes role-playing with a partner or recording both roles, then 10 minutes rewriting yesterday’s entry from memory.</p>
+<p><b>Day 6</b> · Review all three lessons and take the weekly check. Day 7 is for rest or catch-up. Keep doing due cards. Add 30 minutes of real conversation or listening daily when possible.</p>
+<p>These are useful conversational words and phrases selected by situation. Keep a personal list of expressions you hear repeatedly. Twelve weeks is a first pass. Repeat checks with unfamiliar topics until you can sustain an unscripted exchange.</p></section>${weeks.map(([t,m],w)=>`<section><em>Week ${w+1} · ${['Foundations','Connected speech','Problem solving','Independent use'][Math.floor(w/3)]}</em><h2>${t}</h2><p>${m}</p><div class="row">${[0,1,2].map(j=>{let i=w*3+j;return btn((s.done[i]?'✓ ':'')+lessons[i].title,'go('+i+')',s.i===i?'on':'')}).join('')}</div><br>${btn('Week check →','checkWeek('+w+')')}</section>`).join('')}`}
+function review(){let d=due().length;return `<section><em>Spaced review</em><h1>${d} words due</h1><p>Successful reviews grow from 1 to 60 days apart. Each miss shortens future intervals and brings the word back in 10 minutes. Early correct answers keep their due date. Weak words leave the focus list after three scheduled successes.</p>${d?btn('Review up to 24','start(-1)','go'):'You’re caught up. Practice a lesson to add words.'} ${btn('Current lesson','start(s.i)')} ${weak().length?btn('Practice weak words','start(-2)'):''}</section>${Object.keys(s.words).length?`<section><h2>Word history</h2>${Object.entries(s.words).sort((a,b)=>a[1].next-b[1].next).map(([k,v])=>`<p>${all[k][0]} · ${all[k][2]} <small> · ${v.lapses||0} misses · ${v.level} scheduled successes · ${new Date(v.next).toLocaleString()}</small></p>`).join('')}</section>`:''}`}
+let mode,score,missed
+function start(i,w){mode=w;q=w!==undefined?Array.from({length:24},(_,j)=>w*24+j):i===-2?weak().slice(0,8):i<0?due().slice(0,24):Array.from({length:8},(_,j)=>i*8+j)
+if(i>=0||w!==undefined)for(let j=q.length-1;j>0;j--){let k=Math.floor(Math.random()*(j+1));[q[k],q[j]]=[q[j],q[k]]}
+score=0;missed=[];total=q.length;show(4)}
+function quiz(){if(!q.length)return `<section><h1>${score} / ${total} first try</h1><p>${missed.length?'Revisit '+missed.map(k=>all[k][0]).join(' · '):'All correct.'}</p>${mode!==undefined?btn('Continue assessment','checkWeek('+mode+')','go'):btn('Back to lesson','show()','go')} ${btn('Review schedule','show(2)')}</section>`
+let k=q[0];return `<section class="card"><em>${mode===undefined?'Recall':'Week '+(mode+1)+' check'} · ${q.length} remaining</em><h1>${all[k][2]}</h1><p>Type the target word in kana or kanji.</p><form onsubmit="grade();return false"><input id="answer" lang="ja" aria-label="Japanese answer" autocomplete="off"> <button class="go">Check</button></form><div id="feedback"><br>${btn('Show answer','grade(true)')}</div></section>`}
+function norm(a){return a.normalize('NFKC').replace(/[\s。、！？!?]/g,'').replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-96))}
+function grade(skip=false){let input=$('answer');if(input.disabled||(!skip&&!input.value.trim()))return;input.disabled=true;let k=q.shift(),[a,r,m]=all[k],ok=!skip&&[a,r].some(t=>norm(t)===norm(input.value)),v=s.words[k]||{next:0,level:0},now=Date.now()
+if(!missed.includes(k)){
+ if(ok)score++
+ else {missed.push(k);if(mode===undefined)q.push(k)}
+}
+schedule(v,ok,now)
+activity().cards[k]=true
+s.words[k]=v;if(!q.length&&mode!==undefined)s.tests[mode]={...s.tests[mode],score};save()
+$('feedback').innerHTML=`<div class="box">${ok?'Correct':'Target answer'}<div class="jp big">${a}</div>${r} · ${m}<br><small>Next review · ${new Date(v.next).toLocaleString()}</small></div>${btn('Listen','say(all['+k+'][1])')} ${btn(q.length?'Next →':'Results','show(4)','go')}`;$('feedback').lastElementChild.focus()}
+
+function passed(w){let t=s.tests[w];return t?.score>=20&&t.listen&&t.speak&&t.write}
+function progressPage(){return `<section><em>My progress</em><h1>${count()} / 36 lessons</h1><progress max="36" value="${count()}"></progress><p>${Object.keys(s.words).length} / 288 words seen · ${Object.values(s.words).filter(v=>v.level>=3).length} recalled on 3 scheduled reviews · ${weeks.filter((_,w)=>passed(w)).length} / 12 checks passed</p>
+<p>Pass with 20/24 target words and all three performance tasks. Repeat the weakest task after two days with different details. Ask a Japanese speaker to check clarity and natural phrasing when possible.</p>
+<small>Scores use exact target words and readings. Other translations may be valid. Speaking, listening and free writing are self-assessed. Data stays in this browser on this device.</small></section>
+${weeks.map(([t,m],w)=>`<section id="week${w}"><em>Week ${w+1} · ${passed(w)?'Passed':'Practice'}</em><h2>${t}</h2><p>${m}</p><p><b>${weekInfo(w)}</b></p>
+${btn('Test 24 words','start(-1,'+w+')','go')} Latest · ${s.tests[w]?.score??'—'}/24
+${Object.entries({listen:'I understood the main point and two details of a new short Japanese clip after two listens, then verified with captions.',speak:'I did the task without a script, answered two unexpected questions and asked for clarification in Japanese if needed.',write:'I wrote the target length from memory, checked my verbs and particles and revised the text.'}).map(([key,label])=>`<p><label><input type=checkbox ${s.tests[w]?.[key]?'checked':''} onchange="mark(${w},'${key}',this.checked)"> ${label}</label></p>`).join('')}
+${journal('w'+w)}<details><summary>Lesson journal</summary>${[0,1,2].map(j=>{let i=w*3+j;return `<h3>${lessons[i].title}</h3><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(s.notes[i]||'No entry yet')}</p>${btn('Edit in lesson','go('+i+')')}`}).join('')}</details></section>`).join('')}`}
+function mark(w,k,b){s.tests[w]={...s.tests[w],[k]:b};save();checkWeek(w)}
+function checkWeek(w){show(3);$('week'+w).scrollIntoView()}
+show(5)
+</script></html>
