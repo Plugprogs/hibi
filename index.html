@@ -20,8 +20,10 @@
  .task{padding:8px}.stats{font-size:13px}article svg{opacity:1;width:48%;height:auto}article>div{width:100%}article a,article button{box-shadow:0 0 0 2px #f6dfba}
  article{padding-bottom:65px}article p{width:85%}
 }
+button.playing{background:#17574b;color:white}
+#playback:not(:empty){position:fixed;bottom:18px;left:50%;transform:translateX(-50%);width:max-content;max-width:90%;background:#173f38;color:white;border-radius:15px;padding:9px 16px;z-index:5;pointer-events:none}
 </style>
-<header><strong><i>日</i> Hibi <small> / Everyday Japanese</small></strong><nav id="nav"></nav></header><main><div id="notice"></div><div id="app"></div></main>
+<header><strong><i>日</i> Hibi <small> / Everyday Japanese</small></strong><nav id="nav"></nav></header><main><div id="notice"></div><div id="app"></div><div id="playback" role="status"></div></main>
 <script>
 const weeks=`Meeting people|Meet a neighbor. Introduce yourself, ask about their life and find one thing in common.
 Daily rhythms|Compare a weekday with yesterday. Ask about a partner’s routine and summarize their answer.
@@ -496,10 +498,10 @@ function lesson(){
 let i=s.i,l=lessons[i],w=Math.floor(i/3),seen=l.words.filter((_,j)=>s.words[i*8+j]).length
 return `<article>${art}<div><em>Week ${w+1} / 12 · Lesson ${i%3+1} / 3</em><h1>${l.title}</h1><p>${weeks[w][0]} · 8 words · 60 min</p>${btn('Practice words →','start('+i+')','go')} ${btn('Review · '+due().length,'show(2)')}</div></article>
 <div class="grid"><div><section><em>01 / Listen & speak · 15 min</em><h2>Join the conversation</h2>
-${btn('▷ Listen','speak(0)')} ${btn('▷ Slow','speak(1)')}
+${btn('▷ Listen','speak(0,this)')} ${btn('▷ Slow','speak(1,this)')}
 <div class="box jp" lang="ja">${l.a}<br>${l.b}</div><details><summary>Kana reading</summary><span lang="ja">${kana[i].replace(" ","<br>")}</span></details><details><summary>English meaning</summary>${l.en}</details><p>${l.tip}</p><small>Listen with the text covered. Repeat each line in rhythm, then play both roles from memory. Swap in three details from your own life.</small></section>
 <section><em>02 / Recall · 15 min</em><h2>Everyday words</h2><p>Say each word from English, then type it. Tap a word to hear it.</p>
-${l.words.map(([a,r,m],j)=>`<div class="row" style="margin:9px 0">${btn(a,'say(all['+(i*8+j)+'][1])')}<small>${a===r?'':r}</small> ${m}</div>`).join('')}${btn('Practice · '+seen+'/8 seen','start('+i+')','go')}</section></div>
+${l.words.map(([a,r,m],j)=>`<div class="row" style="margin:9px 0">${btn('▷ '+a,'playWord('+(i*8+j)+',this)')}<small>${a===r?'':r}</small> ${m}</div>`).join('')}${btn('Practice · '+seen+'/8 seen','start('+i+')','go')}<p style="margin:12px 0 0"><small>Speech synthesized with Open JTalk and <a href="https://www.mmdagent.jp/">HTS Voice Mei</a> by the MMDAgent Project Team, © 2009–2013 Nagoya Institute of Technology, Department of Computer Science · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></small></p></section></div>
 <div><section><em>Today’s route</em><h2>${count()} of 36 lessons</h2><progress max="36" value="${count()}"></progress><p>Start with 10 minutes of due reviews. Use the Course tab for the weekly plan.</p>${btn('Weekly plan','show(1)')}</section>
 <section><em>03 / Write · 20 min</em><h2>Make it yours</h2><p>${l.write}</p><p>Handwrite the exchange, cover it and rewrite it. Compare kana, kanji and particles. Then draft your own response below using three new words.</p>
 <details><summary>Handwriting pad</summary><small>Copy one character per square. Clear and retry from memory. This scratch pad resets when you leave the lesson.</small>
@@ -509,9 +511,57 @@ ${journal(i)}<details><summary>Check your writing</summary>Circle each verb. Doe
 function journal(id){return `<textarea lang="ja" aria-label="Japanese journal" placeholder="日本語で書いてみよう…" oninput="note('${id}',this)">${esc(s.notes[id])}</textarea><small id="c${id}">${size(s.notes[id])}</small>`}
 function size(v=''){return (v.match(/[一-龯々ぁ-んァ-ヶー]/g)||[]).length+' Japanese characters · Autosaves in this browser'}
 function note(id,e){s.notes[id]=e.value;stamp('notes'+id);if((e.value.match(/[一-龯々ぁ-んァ-ヶー]/g)||[]).length>=5)activity().wrote=true;$('c'+id).textContent=size(e.value);save()}
-function say(t,rate=1){if(!window.speechSynthesis)return audioError();let u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';u.rate=rate;u.onerror=e=>{if(!['canceled','interrupted'].includes(e.error))audioError()};speechSynthesis.cancel();speechSynthesis.speak(u)}
-function audioError(){$('notice').textContent='Audio unavailable. Enable a Japanese speech voice in your browser or system settings.'}
-function speak(slow){let l=lessons[s.i];say(l.a+'　'+l.b,slow?.65:.95)}
+let currentSound,playingButton,playbackTimer
+function playWord(index,button){
+ const [word,reading]=all[index]
+ playJapanese(word,reading,1,button)
+}
+function speak(slow,button){
+ const {a,b}=lessons[s.i]
+ const dialogue=a+'　'+b
+ playJapanese(dialogue,dialogue,slow?.75:1,button)
+}
+function playJapanese(key,reading,rate,button){
+ const previous=currentSound
+ clearTimeout(playbackTimer)
+ playingButton?.classList.remove('playing')
+ playingButton=button
+ const sound=currentSound={}
+ previous?.audio?.pause()
+ if(previous?.speech)window.speechSynthesis?.cancel()
+ const status=$('playback')
+ status.textContent=''
+ button.classList.add('playing')
+ function finish(failed=false){
+  if(currentSound!==sound)return
+  currentSound=null
+  button.classList.remove('playing')
+  status.textContent=failed?'Audio unavailable. Check site sound permissions and reload online.':''
+  if(failed)playbackTimer=setTimeout(()=>status.textContent='',5500)
+ }
+ function fallback(){
+  if(currentSound!==sound||sound.speech)return
+  try{
+   const synth=window.speechSynthesis
+   const u=sound.speech=new SpeechSynthesisUtterance(reading)
+   const voice=synth.getVoices().find(v=>/^ja(-|$)/i.test(v.lang))
+   if(voice)u.voice=voice
+   u.lang='ja-JP';u.rate=rate
+   u.onend=()=>finish()
+   u.onerror=()=>finish(true)
+   synth.speak(u)
+  }catch{finish(true)}
+ }
+ const clip=window.hibiAudio?.[key]
+ if(!clip)return fallback()
+ try{
+  const audio=sound.audio=new Audio('data:audio/mpeg;base64,'+clip)
+  audio.playbackRate=rate
+  audio.onended=()=>finish()
+  audio.onerror=fallback
+  audio.play()?.catch(fallback)
+ }catch{fallback()}
+}
 function course(){return `<section><em>12-week intensive · 6 days a week</em><h1>Course map</h1>
 <p>Start here if you read kana and know basic greetings. If kana slows you down, spend ten minutes daily reading the word list aloud and copying its readings. Use a Japanese keyboard for typing.</p>
 <p><b>Days 1, 3 and 5</b> · One lesson each. Already comfortable? Try the weekly check cold and skip ahead if you pass.</p>
@@ -536,7 +586,7 @@ activity().cards[k]=true
 s.words[k]=v;stamp('words'+k)
 if(!q.length&&mode!==undefined){s.tests[mode]={...s.tests[mode],score};stamp('tests'+mode+'.score')}
 save()
-$('feedback').innerHTML=`<div class="box">${ok?'Correct':'Target answer'}<div class="jp big">${a}</div>${r} · ${m}<br><small>Next review · ${new Date(v.next).toLocaleString()}</small></div>${btn('Listen','say(all['+k+'][1])')} ${btn(q.length?'Next →':'Results','show(4)','go')}`;$('feedback').lastElementChild.focus()}
+$('feedback').innerHTML=`<div class="box">${ok?'Correct':'Target answer'}<div class="jp big">${a}</div>${r} · ${m}<br><small>Next review · ${new Date(v.next).toLocaleString()}</small></div>${btn('▷ Listen','playWord('+k+',this)')} ${btn(q.length?'Next →':'Results','show(4)','go')}`;$('feedback').lastElementChild.focus()}
 
 function passed(w){let t=s.tests[w];return t?.score>=20&&t.listen&&t.speak&&t.write}
 function progressPage(){return `<section><em>My progress</em><h1>${count()} / 36 lessons</h1><progress max="36" value="${count()}"></progress><p>${Object.keys(s.words).length} / 288 words seen · ${Object.values(s.words).filter(v=>v.level>=3).length} recalled on 3 scheduled reviews · ${weeks.filter((_,w)=>passed(w)).length} / 12 checks passed</p>
@@ -551,4 +601,4 @@ function checkWeek(w){show(3);$('week'+w).scrollIntoView()}
 show(5)
 if(authHost&&location.search&&new URLSearchParams(location.search).has('state'))finishSignIn()
 else if(token)syncNow()
-</script></html>
+</script><script defer src="./audio.js"></script></html>

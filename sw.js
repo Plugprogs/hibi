@@ -1,5 +1,5 @@
-const cacheName='hibi-japanese-v4'
-const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png']
+const cacheName='hibi-japanese-v5'
+const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./audio.js']
 self.addEventListener('install', event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting()))
 })
