@@ -1,5 +1,5 @@
-const cacheName='hibi-japanese-v5'
-const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./audio.js']
+const cacheName='hibi-japanese-v6'
+const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./audio.js?v=6']
 self.addEventListener('install', event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting()))
 })
@@ -9,7 +9,7 @@ self.addEventListener('activate', event=>{
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url)
   if(event.request.method!=='GET'||!url.href.startsWith(self.registration.scope)||url.searchParams.has('code')||url.searchParams.has('state'))return
-  const path='./'+url.pathname.slice(new URL(self.registration.scope).pathname.length)
+  const path='./'+url.pathname.slice(new URL(self.registration.scope).pathname.length)+(url.pathname.endsWith('/audio.js')?url.search:'')
   if(!files.includes(path))return
   event.respondWith((async()=>{
     const cache=await caches.open(cacheName)
