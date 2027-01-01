@@ -1,4 +1,4 @@
-const cacheName='hibi-japanese-v3'
+const cacheName='hibi-japanese-v4'
 const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png']
 self.addEventListener('install', event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting()))
@@ -8,7 +8,7 @@ self.addEventListener('activate', event=>{
 })
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url)
-  if(event.request.method!=='GET'||!url.href.startsWith(self.registration.scope))return
+  if(event.request.method!=='GET'||!url.href.startsWith(self.registration.scope)||url.searchParams.has('code')||url.searchParams.has('state'))return
   const path='./'+url.pathname.slice(new URL(self.registration.scope).pathname.length)
   if(!files.includes(path))return
   event.respondWith((async()=>{

@@ -1,5 +1,6 @@
 <!doctype html><html lang="en"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>Hibi · Everyday Japanese</title>
 <meta name="theme-color" content="#17574b">
+<meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hibi">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -80,8 +81,91 @@ function save(){persist();queueSync()}
 const progressRepo='https://api.github.com/repos/Plugprogs/hibi-progress'
 const syncFile=progressRepo+'/contents/progress.json'
 let token='',busy=false,timer,again=false,syncMessage='On this device only',generation=0
-try{token=localStorage.hibiSyncKey||''}catch{}
+const authHost='https://hibi-github-auth.vercel.app/api'
+const callback='https://plugprogs.github.io/hibi/'
+let session=null,authPending=false
+try{
+ session=JSON.parse(localStorage.hibiGitHub||'null')
+ token=session?.access||localStorage.hibiSyncKey||''
+}catch{}
+function randomString(){
+ return Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('')
+}
+async function authRequest(path,payload){
+ const response=await fetch(authHost+'/'+path,{method:payload?'POST':'GET',cache:'no-store',
+  redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(25000),
+  headers:payload?{'Content-Type':'application/json'}:{},body:payload?JSON.stringify(payload):undefined})
+ const result=await response.json()
+ if(!response.ok)throw Error(result.error||'unavailable')
+ return result
+}
+async function signIn(){
+ if(authPending||!authHost)return
+ authPending=true
+ try{
+  if(location.origin+location.pathname!==callback){location.assign(callback);return}
+  report('Opening GitHub…')
+  const {client}=await authRequest('config')
+  if(!client)throw Error('setup')
+  const state=randomString(),verifier=randomString()
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier))
+  const challenge=btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replaceAll('=','')
+  localStorage.hibiPending=JSON.stringify({state,verifier,time:Date.now()})
+  const params=new URLSearchParams({client_id:client,redirect_uri:callback,state,code_challenge:challenge,code_challenge_method:'S256'})
+  location.assign('https://github.com/login/oauth/authorize?'+params)
+ }catch{report('Could not start sign-in. Check your connection and browser storage.')}
+ finally{authPending=false}
+}
+function rememberSession(result){
+ if(!result.access?.startsWith('ghu_'))throw Error('authorize')
+ const next={access:result.access,refresh:result.refresh,until:result.expires?Date.now()+result.expires*1000:0}
+ localStorage.hibiGitHub=JSON.stringify(next)
+ delete localStorage.hibiSyncKey
+ session=next;token=next.access
+}
+async function finishSignIn(){
+ authPending=true
+ const params=new URLSearchParams(location.search)
+ history.replaceState(null,'',location.pathname)
+ syncScreen()
+ const run=generation
+ try{
+  const pending=JSON.parse(localStorage.hibiPending||'null')
+  delete localStorage.hibiPending
+  if(!pending||params.get('state')!==pending.state||Date.now()-pending.time>600000)throw Error('state')
+  if(!params.get('code'))throw Error('cancelled')
+  report('Checking your GitHub account…')
+  const result=await authRequest('exchange',{code:params.get('code'),verifier:pending.verifier})
+  if(run!==generation)return
+  rememberSession(result)
+  generation++;syncScreen()
+ }catch(e){
+  const errors={state:'Sign-in expired or opened in a different browser. Start again in this window.',cancelled:'GitHub sign-in cancelled.',owner:'Sign in with the Plugprogs account.',installation:'Install the Hibi GitHub App on hibi-progress with Contents read and write access.'}
+  report(errors[e.message]||'Sign-in could not finish. Please try again.')
+  return
+ }finally{authPending=false}
+ syncNow()
+}
+async function renew(run){
+ if(!session?.until||session.until>Date.now()+120000)return
+ const saved=JSON.parse(localStorage.hibiGitHub||'null')
+ if(!saved)throw Error('authorize')
+ if(saved.until>session.until){session=saved;token=saved.access;return}
+ if(!session.refresh)throw Error('authorize')
+ const next=await authRequest('refresh',{refresh:session.refresh})
+ if(run!==generation||!localStorage.hibiGitHub)throw Error('cancel')
+ rememberSession(next)
+}
+function signInPanel(){
+ return `<section><em>Phone & computer</em><h2>Progress sync</h2>
+ <p id="syncStatus" role="status">${esc(syncMessage)}</p>
+ <p>Sign in as Plugprogs on each trusted device. Hibi merges lessons, reviews, daily activity, assessments and journal text in your private hibi-progress repository. GitHub keeps version history.</p>
+ <div class="row">${btn(session?'Sign in again with GitHub':'Sign in with GitHub','signIn()',session?'':'go')}
+ ${token?btn('Sync now','syncNow()','go')+btn('Sign out','disconnect()'):''}</div>
+ <p><small>${session?'Connected through GitHub.':token?'Existing sync is still active. Signing in will replace the saved token.':''} Hibi remembers this session in browser storage on plugprogs.github.io. Signing out removes this device’s session and keeps your local progress. <a href="https://github.com/settings/apps/authorizations" target="_blank" rel="noopener noreferrer">Manage GitHub access</a></small></p></section>`
+}
 function syncPanel(){
+ if(location.protocol==='https:')return signInPanel()
  return `<section><em>Phone & computer</em><h2>Progress sync</h2>
  <p id="syncStatus" role="status">${esc(syncMessage)}</p>
  <div class="row">${token?btn('Sync now','syncNow()','go')+btn('Disconnect','disconnect()'):''}</div>
@@ -103,7 +187,8 @@ function report(message){
 function syncScreen(){show(6)}
 function disconnect(){
  generation++;token='';again=false;clearTimeout(timer)
- try{delete localStorage.hibiSyncKey}catch{}
+ session=null
+ try{delete localStorage.hibiGitHub;delete localStorage.hibiPending;delete localStorage.hibiSyncKey}catch{}
  report('On this device only');syncScreen()
 }
 function connect(){
@@ -114,7 +199,7 @@ function connect(){
  syncScreen();syncNow()
 }
 function queueSync(delay=3000){
- if(!token)return
+ if(!token||authPending)return
  clearTimeout(timer)
  report('Changes saved here · Sync pending')
  timer=setTimeout(syncNow,delay)
@@ -200,7 +285,8 @@ async function syncNow(){
   return
  }
  clearTimeout(timer);busy=true
- const run=generation,auth=token
+ const run=generation
+ let auth=token
  const request=async(url,body)=>{
   if(run!==generation)throw Error('cancel')
   return fetch(url,{method:body?'PUT':'GET',cache:'no-store',redirect:'error',
@@ -209,6 +295,11 @@ async function syncNow(){
  }
  report('Syncing…')
  try{
+  if(session){
+   if(navigator.locks)await navigator.locks.request('hibi-refresh',()=>renew(run))
+   else await renew(run)
+   auth=token
+  }
   const info=await request(progressRepo)
   if(!info.ok)throw Error('access')
   const repo=await info.json()
@@ -245,7 +336,7 @@ async function syncNow(){
   throw Error('race')
  }catch(e){
   if(run!==generation)return
-  const errors={access:'Check token expiry, repository selection and Contents read/write access.',private:'Sync stopped. The progress repository must be private.',format:'Unexpected progress file. Sync stopped to protect your data.',size:'Progress exceeds the sync file size limit.',race:'Another device saved. Retrying shortly.'}
+  const errors={authorize:'Session expired. Sign in with GitHub again.',access:session?'Check GitHub app access or sign in again.':'Check token expiry, repository selection and Contents read/write access.',private:'Sync stopped. The progress repository must be private.',format:'Unexpected progress file. Sync stopped to protect your data.',size:'Progress exceeds the sync file size limit.',race:'Another device saved. Retrying shortly.'}
   report(errors[e.message]||'Sync unavailable · Saved locally, will retry')
   if(e.message==='race')again=true
  }finally{
@@ -259,6 +350,13 @@ window.addEventListener('focus',()=>syncNow())
 window.addEventListener('focusout',e=>{if(e.target?.tagName==='TEXTAREA')queueSync(700)})
 setInterval(()=>{if(token&&!document.hidden&&!busy&&!$('syncKey')?.value)syncNow()},60000)
 
+window.addEventListener('storage',event=>{
+ if(event.key==='hibiGitHub'&&session){
+  if(!event.newValue){session=null;token='';generation++;report('Signed out')}
+  else {session=JSON.parse(event.newValue);token=session.access}
+  if(page===6)syncScreen()
+ }
+})
 const DAY=86400000
 function day(d=new Date()){return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/DAY}
 function activity(){return s.days[day()]??={cards:{}}}
@@ -451,5 +549,6 @@ ${journal('w'+w)}<details><summary>Lesson journal</summary>${[0,1,2].map(j=>{let
 function mark(w,k,b){stamp('tests'+w+'.'+k);s.tests[w]={...s.tests[w],[k]:b};save();checkWeek(w)}
 function checkWeek(w){show(3);$('week'+w).scrollIntoView()}
 show(5)
-if(token)syncNow()
+if(authHost&&location.search&&new URLSearchParams(location.search).has('state'))finishSignIn()
+else if(token)syncNow()
 </script></html>
