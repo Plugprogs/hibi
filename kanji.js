@@ -96,8 +96,8 @@ window.K=(()=>{
   const v=usage(character)[i]
   stopTrack()
   if(sentence){
-   if(v.line.i!==undefined)return lineAudio(v.line.i,v.line.n,button)
-   return playJapanese(v.line.ja,v.line.ja,1,button)
+   const ja=v.line.ja
+   return playJapanese(ja,ja,1,button,window.kanjiAudio?.[ja])
   }
   playReading(v.word,v.kana,button)
  }
