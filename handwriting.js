@@ -112,6 +112,12 @@ window.Handwriting=(()=>{
   return {matched,total,score,errors,tip}
  }
  function attach(board,names,trace,parts,blind=false){
+  const assisted=trace==='fade'
+  const guide=assisted?board.querySelector('svg'):null
+  if(guide){
+   guide.style.opacity='.21'
+   guide.animate?.([{opacity:.21},{opacity:.21,offset:.16},{opacity:0}],{duration:11000,fill:'forwards'})
+  }
   const canvas=board.querySelector('canvas'),ctx=canvas.getContext('2d')
   const models=Array.from(board.querySelectorAll('path'),p=>sample(p.getTotalLength(),d=>p.getPointAtLength(d)))
   const feedback=$('kFeedback'),history=[]
@@ -146,6 +152,11 @@ window.Handwriting=(()=>{
     ctx.arc(points[0].x,points[0].y,2.2,0,Math.PI*2)
     ctx.fillStyle='#354fc4'
     ctx.fill()
+    if(trace===true){
+     const p=points[14],q=points[10],a=Math.atan2(p.y-q.y,p.x-q.x)
+     const wing=side=>({x:p.x-3*Math.cos(a+side),y:p.y-3*Math.sin(a+side)})
+     line([wing(.65),p,wing(-.65)],'#354fc4',1.25)
+    }
    }
   }
   function update(){
@@ -159,7 +170,7 @@ window.Handwriting=(()=>{
    const good=history.filter(h=>!h.issue).length
    const issues=history.map((h,i)=>h.issue?i:-1).filter(i=>i>=0)
    const first=issues[0]??n
-   hint=first<total&&(trace||issues.length||finished)?first:null
+   hint=first<total&&(trace===true||issues.length||finished)?first:null
    const msg=issues.map(i=>'<div>Stroke '+(i+1)+' · '+history[i].issue+(names[i]?' Expected '+names[i]+'.':'')+'</div>').join('')
    feedback.innerHTML='<b>'+good+' / '+total+' strokes matched</b> · '+
     (missing<0?-missing+' extra':missing===0?issues.length?'Check the highlighted strokes.':'Shape and order match!':
