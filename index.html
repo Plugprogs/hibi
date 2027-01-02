@@ -114,6 +114,45 @@ button.go:hover,button.on:hover,button.playing:hover{background:#103f36;color:wh
  #kStudy .drillTop{margin:0;padding:0}
  .kWorkspace .kPad{max-width:55vh}
 }
+.kWriteHead,.kExtras{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.kWriteHead h2{margin:0}
+.kExtras{margin:12px 0 0}
+.kSurface{min-width:0;min-height:0}
+#kExpand span:last-child,.kFull #kExpand span:first-child{display:none}
+.kFull #kExpand span:last-child{display:inline}
+.kImmersive,.kImmersive body{overflow:hidden;overscroll-behavior:none}
+.kImmersive header,.kImmersive #notice,.kImmersive #playback{display:none}
+#app.kFull{position:fixed;inset:0;z-index:1000;height:100vh;height:100dvh;width:100%;background:#f7f6ef;
+ padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.kFull #kStudy{height:100%;margin:0;padding:0;border:0;background:transparent}
+.kFull .drillTop,.kFull .kInstructions,.kFull .kFinished .kExtras{display:none}
+.kFull .kWriting{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr);gap:10px;margin:0}
+.kFull .kWriteHead{margin:0;justify-content:space-between;text-align:left;flex-wrap:nowrap;line-height:1.25}
+.kFull #kExpand{flex:none}
+.kFull .kWorkspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,33vw,440px);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:14px;min-height:0}
+.kFull .kSurface{display:grid;place-items:center;container-type:size}
+.kFull .kPad{margin:0;width:min(100%,75vh);width:min(100cqw,100cqh);max-width:none;background-color:white}
+.kFull .kTools{align-self:center;line-height:1.35;min-height:0}
+.kFull #kFeedback{max-height:none;overflow:visible;margin:0 auto 12px;padding:10px;background:#e4efe6}
+.kFull #kFeedback div~div{display:none}
+.kFull #kGrade h2,.kFull #kGrade p,.kFull .kExtras{margin:6px 0}
+.kFull #kGrade .row{margin-top:8px}
+.kFull #kGrade details{padding:4px}
+.kFull #kGrade summary{padding:10px}
+.kFull #kStudy button{padding:9px 13px;min-height:44px}
+.kFull #kGrade>.go{flex-basis:100%}
+@media(orientation:portrait),(max-width:680px){
+ .kFull .kWorkspace{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) auto;gap:8px}
+ .kFull #kGrade>.go{flex-basis:auto}
+ .kFull #kFeedback{max-width:none;margin-bottom:6px}
+ .kFull .kTools{width:100%;max-width:780px;justify-self:center}
+}
+@media(max-height:600px),(max-width:480px){
+ .kFull .kTools,.kFull #kFeedback,.kFull #kStudy button{font-size:14px}
+ .kFull .kWriteHead h2,.kFull #kGrade h2,.kFull #kGrade strong{font-size:18px}
+ .kFull #kStudy button{padding:6px 9px}
+ .kFull .kFinished #kFeedback{display:none}
+}
 </style>
 <header><strong><i>日</i> Hibi <small> / Everyday Japanese</small></strong><nav id="nav"></nav></header><main><div id="notice"></div><div id="app"></div><div id="playback" role="status"></div></main>
 <script>

@@ -78,6 +78,7 @@ window.K=(()=>{
   return recent?.length?Math.round(recent.reduce((sum,n)=>sum+n,0)/recent.length):100
  }
  function home(){
+  if(full)toggleFull()
   const n=list.filter(record).length,d=list.filter(dueNow).length,i=list.findIndex(c=>!record(c))
   const solid=list.filter(c=>record(c)?.level>=3).length
   const weak=list.filter(c=>accuracy(c)<100).sort((a,b)=>accuracy(a)-accuracy(b)).slice(0,6)
@@ -154,6 +155,7 @@ window.K=(()=>{
   window.scrollTo(0,0)
  }
  function open(i,linked=false){
+  if(full)toggleFull()
   if(!linked)trail=[]
   reviewing=false
   index=i
@@ -182,21 +184,57 @@ window.K=(()=>{
    ${family.length?'<h3>Find '+character+' in</h3><div class="row">'+links(family)+'</div>':''}
    <div class="drillTop">${i?btn('← Previous','K.open('+(i-1)+')'):''}${i<499?btn('Next kanji →','K.open('+(i+1)+')'):''}</div>`)
  }
- let finishWriting,submitted,previous,autoAt
+ let finishWriting,submitted,previous,autoAt,full=false
+ function nativeScreen(){
+  return document.fullscreenElement||document.webkitFullscreenElement
+ }
+ function setFull(on){
+  full=on
+  document.documentElement.classList.toggle('kImmersive',on)
+  $('app').classList.toggle('kFull',on)
+  $('kExpand')?.focus({preventScroll:true})
+ }
+ function toggleFull(){
+  const app=$('app')
+  setFull(!full)
+  // Keep the viewport layout even where the browser declines native fullscreen.
+  try{
+   const enter=app.requestFullscreen||app.webkitRequestFullscreen
+   const leave=document.exitFullscreen||document.webkitExitFullscreen
+   if(full)enter?.call(app)?.catch(()=>{})
+   else if(nativeScreen()===app)leave?.call(document)?.catch(()=>{})
+  }catch{}
+ }
+ function syncFull(){
+  if(full&&!nativeScreen())setFull(false)
+ }
+ for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener?.(event,syncFull)
+ window.addEventListener('keydown',e=>{if(full&&e.key==='Escape')toggleFull()})
+ function advance(i){
+  if(!full)return open(i)
+  reviewing=false
+  trail=[]
+  index=i
+  character=list[i]
+  card=cards[character]
+  write(true)
+ }
  function write(trace){
   submitted=false
   previous=autoAt=null
-  display(`<div class="kCenter"><em>${trace?'Trace the strokes':reviewing?'Review from memory':'Write from memory'}</em>
+  display(`<div class="kCenter kWriting"><div class="kWriteHead">
+   <div><em>${trace?'Trace the strokes':reviewing?'Review from memory':'Write from memory'}</em>
    <h2>${esc(card.meaning)}</h2>
-   ${list.some(c=>c!==character&&name(c)===card.meaning)?'<p>In '+esc(card.example[1])+' · '+esc(card.example[2])+'</p>':''}
-   <p>${trace?'Trace from the blue dot. Practice is ungraded.':'Write the kanji. “Check my work” saves your grade and schedules your review.'}</p>
+   ${list.some(c=>c!==character&&name(c)===card.meaning)?'<small>In '+esc(card.example[1])+' · '+esc(card.example[2])+'</small>':''}</div>
+   <button id="kExpand" onclick="K.toggleFull()"><span>⛶ Full screen</span><span>Exit full screen</span></button></div>
+   <p class="kInstructions">${trace?'Trace from the blue dot. Practice is ungraded.':'Write the kanji. “Check my work” saves your grade and schedules your review.'}</p>
    <div class="kWorkspace">
-   <div id="kPaper" class="kBoard kPad ${trace?'':'kBlank'}">${graphic()}<canvas width="1090" height="1090" aria-label="Practice writing" aria-describedby="kFeedback"></canvas></div>
+   <div class="kSurface"><div id="kPaper" class="kBoard kPad ${trace?'':'kBlank'}">${graphic()}<canvas width="1090" height="1090" aria-label="Practice writing" aria-describedby="kFeedback"></canvas></div></div>
    <div class="kTools">
    <div id="kFeedback" role="status" aria-live="polite"></div>
    <div id="kGrade" class="row"><button id="kUndo">Undo</button>${btn('Clear','K.write('+trace+')')}${trace?btn('Try from memory','K.write(false)','go'):btn('Check my work','K.reveal()','go')}</div>
-   <label class="kPen"><input type="checkbox" id="kPenOnly">Pencil only · ignore finger marks</label>
-   <p>${btn('Study parts','K.open('+index+',true)','kChip')}</p></div></div></div>`)
+   <div class="kExtras"><label class="kPen"><input type="checkbox" id="kPenOnly">Pencil only</label>
+   ${btn('Study parts','K.open('+index+',true)','kChip')}</div></div></div></div>`)
   finishWriting=window.Handwriting?.attach($('kPaper'),card.types.map(t=>strokes[t]),trace)
   if(!finishWriting){
    const canvas=$('kPaper').querySelector('canvas')
@@ -209,6 +247,7 @@ window.K=(()=>{
   if(submitted)return
   submitted=true
   const result=finishWriting?.()
+  $('kPaper').closest?.('.kWriting').classList.add('kFinished')
   $('kPaper').classList.remove('kBlank')
   if(result){
    const {matched,total,score}=result
@@ -231,11 +270,11 @@ window.K=(()=>{
     <strong>${score}% · ${score===100?'All matched':score>=80?'Nearly there':'Needs practice'}</strong>
     <p>${matched} of ${total} matched · Grade saved<br>${previous.next===v.next?'Earlier review kept':score<80?'Review in 10 minutes':score<100?'Review in an hour':'Level '+v.level} · ${new Date(v.next).toLocaleString()}</p>
     <div class="row">${btn('Try again','K.write(false)')}${nextAction()}</div>
-    <details><summary>Correct this result</summary><p>Replace this grade with a manual review if the checker misread your writing or you forgot the reading.</p>
+    <details><summary>Correct this result</summary><p class="kInstructions">Replace this grade with a manual review if the checker misread your writing or you forgot the reading.</p>
     <div class="row">${btn('Again · 10 min','K.grade(false)')}${btn('Got it','K.grade(true)')}</div></details></div>`
    return
   }
-  $('kGrade').innerHTML=`<div><h2>${character} · ${card.reading}</h2><p>${card.parts.map(p=>esc(partName(p))).join(' + ')}</p>
+  $('kGrade').innerHTML=`<div><h2>${character} · ${card.reading}</h2><p class="kInstructions">${card.parts.map(p=>esc(partName(p))).join(' + ')}</p>
    <p>No automatic grade. Did you recall the shape and reading?</p>
    <p>${btn('Try again','K.write(false)')}${btn('Trace','K.write(true)')}</p>
    <div class="row">${btn('Again · 10 min','K.grade(false)')}${btn('Got it','K.grade(true)','go')}</div></div>`
@@ -260,7 +299,7 @@ window.K=(()=>{
  }
  function nextAction(){
   const more=list.some(dueNow),next=list.findIndex(c=>!record(c))
-  return reviewing&&more?btn('Next review →','K.review()','go'):next>=0?btn('Continue · '+list[next]+' →','K.open('+next+')','go'):btn('See progress','show(7)','go')
+  return reviewing&&more?btn('Next review →','K.review()','go'):next>=0?btn('Continue · '+list[next]+' →','K.advance('+next+')','go'):btn('See progress','show(7)','go')
  }
  function grade(ok){
   if(autoAt&&record(character)?.at!==autoAt)return show(7)
@@ -269,10 +308,14 @@ window.K=(()=>{
   schedule(v,ok,now)
   storeResult(v,now)
   const action=nextAction()
+  if(full){
+   $('kGrade').innerHTML=`<div><h2>${character} · ${esc(card.meaning)}</h2><p>Next review ${new Date(v.next).toLocaleString()}</p><div class="row">${btn('Try again','K.write(false)')}${action}</div></div>`
+   return
+  }
   display(`<div class="kCenter"><h2>${character} · ${esc(card.meaning)}</h2><p>Level ${v.level} · Next review ${ok?new Date(v.next).toLocaleString():'in 10 minutes'}</p>
    <div class="row">${btn('Study again','K.open('+index+')')}${action}</div></div>`)
  }
- return {home,stage,open,move,select,challenge,write,reveal,grade,review,
+ return {home,stage,open,move,select,challenge,write,reveal,grade,review,toggleFull,advance,
   link(i){trail.push(index);open(i,true)},back(){open(trail.pop(),true)},
   search(q){$('kGroups').innerHTML=browse(q)}}
 })()
