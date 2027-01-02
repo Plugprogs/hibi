@@ -138,6 +138,10 @@ window.Handwriting=(()=>{
    active=null
    if(!history.length){feedback.textContent='Paper practice · compare your work with the guide.';return}
    update()
+   if(trace)return
+   const matched=history.filter(h=>!h.issue).length
+   const total=Math.max(models.length,history.length)
+   return {matched,total,score:Math.round(100*matched/total)}
   }
  }
  return {attach,check,measured}

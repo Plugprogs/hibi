@@ -276,7 +276,8 @@ function validData(x){
  const num=n=>Number.isSafeInteger(n)&&n>=0
  const dict=(v,re,check)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.entries(v).every(([k,b])=>re.test(k)&&check(b))
  const bool=v=>typeof v==='boolean'
- if(x.kanji!==undefined&&!dict(x.kanji,/^[一-龯]$/,v=>v&&num(v.at)&&num(v.level)&&num(v.next)&&num(v.lapses??0)))return false
+ const scores=a=>a===undefined||(Array.isArray(a)&&a.length<=5&&a.every(n=>num(n)&&n<=100))
+ if(x.kanji!==undefined&&!dict(x.kanji,/^[一-龯]$/,v=>v&&num(v.at)&&num(v.level)&&num(v.next)&&num(v.lapses??0)&&scores(v.writing)))return false
  if(x.bank!==undefined&&(!dict(x.bank,/^\d{1,3}$/,bool)||!Object.keys(x.bank).every(k=>all[k])))return false
  if(x.drills!==undefined&&!dict(x.drills,/^(shadow|build|dictate)([0-9]|[12][0-9]|3[0-5])\.[0-7]$/,v=>v===1||v===2))return false
  if(x.conversation&&!dict(x.conversation,/^\d{1,2}$/,v=>dict(v,/^(listen|a|b)$/,n=>num(n)&&n<=2)))return false

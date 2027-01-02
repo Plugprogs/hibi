@@ -56,21 +56,29 @@ window.K=(()=>{
    return `<details ${j===Math.floor(next/10)?'open':''}><summary>Stage ${j+1}　<span lang="ja">${group[0]} → ${group[9]}</span> · ${group.filter(record).length}/10</summary>${tiles(group)}</details>`
   }).join('')
  }
+ function accuracy(c){
+  const recent=record(c)?.writing
+  return recent?.length?Math.round(recent.reduce((sum,n)=>sum+n,0)/recent.length):100
+ }
  function home(){
   const n=list.filter(record).length,d=list.filter(dueNow).length,i=list.findIndex(c=>!record(c))
   const solid=list.filter(c=>record(c)?.level>=3).length
+  const weak=list.filter(c=>accuracy(c)<100).sort((a,b)=>accuracy(a)-accuracy(b)).slice(0,6)
   return `<section class="kHero"><em>Kanji · 50 stages</em><h1>Build kanji from parts</h1>
    <p>${n} of 500 studied · ${solid} at level 3 or higher</p>
    <progress value="${n}" max="500" aria-label="Kanji studied"></progress>
    <div class="row">${d?btn('Review due · '+d,'K.review()','go'):''}
    ${i<0?'All 500 studied':btn((n?'Continue':'Start')+' · '+list[i]+' →','K.open('+i+')',d?'':'go')}</div></section>
+   ${weak.length?`<section><h2>Writing to revisit</h2><p>Lowest average scores from up to five recent attempts. Tap a kanji to practise.</p>
+    <div class="row">${weak.map(c=>btn(c+' · '+accuracy(c)+'%'+(dueNow(c)?' · Due':''),'K.open('+order.indexOf(c)+')')).join('')}</div></section>`:''}
    <section><h2>How the pieces fit</h2>
    <p>Start with strokes, then learn shapes you’ll meet again. A tree 木 becomes a grove 林 and then a forest 森. A part can also change shape. Look for the person 人 on the left of 休 as 亻.</p>
    <details><summary>How to study and review</summary>
    <p>Tap a part to see its strokes. The dictionary radical is the part used to look up a kanji. Other parts can suggest a sound or a meaning. Memory cues are visual reminders.</p>
    <p>Say the meaning and a reading. Trace the shape and try writing it from memory. A dot marks where the kana ending starts. Words may use another reading.</p>
    <p>The pad checks shape, direction and order after each stroke. Green strokes match the model. Red strokes need another look. The blue dot marks where to start the dashed guide. Use Undo to retry.</p>
-   <p>Choose your own review result. “Again” brings it back in 10 minutes. Successful recalls increase the gap from one day to as much as 60 days. Three successful scheduled attempts reach level 3.</p></details></section>
+   <p>Tap “Check my work” to save a writing grade. Each stroke must match in shape, position, direction and order. Missing and extra strokes reduce your score. Undo lets you correct a stroke before submitting.</p>
+   <p>Below 80% brings the kanji back in 10 minutes. At 80–99%, review within an hour. A perfect score on a due card increases the interval, up to 60 days. Early practice never postpones an upcoming review. Tracing is ungraded. Leave the pad blank to grade paper practice yourself.</p></details></section>
    <section class="kList"><h2>Explore all 500</h2><p>Green means studied. Peach means due.</p>
    <input type="search" aria-label="Search kanji" placeholder="Kanji, meaning, kana or part" oninput="K.search(this.value)">
    <div id="kGroups">${browse()}</div></section>
@@ -145,6 +153,7 @@ window.K=(()=>{
    <div class="row">${btn('← Back','K.move(-1)','kChip')}${btn('Next stroke →','K.move(1)','kChip')}</div>
    <small id="kCaption" aria-live="polite">${card.paths.length} stroke${card.paths.length===1?'':'s'}</small></div>
    <div><h2>${character} · ${esc(card.meaning)}</h2>
+   ${record(character)?.writing?.length?`<p><b>Writing average · ${accuracy(character)}%</b><br><small>Recent grades · ${record(character).writing.join('% → ')}%<br>${dueNow(character)?'Due now':'Next review '+new Date(record(character).next).toLocaleString()}</small></p>`:''}
    <p>One reading　<b lang="ja">${card.reading}</b><br>
    <span class="jp" lang="ja">${esc(word)}</span>　${esc(kana)} · ${esc(en)}</p>
    <em>Tap to isolate a part</em>
@@ -157,12 +166,14 @@ window.K=(()=>{
    ${family.length?'<h3>Find '+character+' in</h3><div class="row">'+links(family)+'</div>':''}
    <div class="drillTop">${i?btn('← Previous','K.open('+(i-1)+')'):''}${i<499?btn('Next kanji →','K.open('+(i+1)+')'):''}</div>`)
  }
- let finishWriting
+ let finishWriting,submitted,previous,autoAt
  function write(trace){
+  submitted=false
+  previous=autoAt=null
   display(`<div class="kCenter"><em>${trace?'Trace the strokes':reviewing?'Review from memory':'Write from memory'}</em>
    <h2>${esc(card.meaning)}</h2>
    ${list.some(c=>c!==character&&name(c)===card.meaning)?'<p>In '+esc(card.example[1])+' · '+esc(card.example[2])+'</p>':''}
-   <p>${trace?'Trace from the blue dot.':'Say a reading and write the kanji.'} Lift after each stroke for feedback.</p>
+   <p>${trace?'Trace from the blue dot. Practice is ungraded.':'Write the kanji. “Check my work” saves your grade and schedules your review.'}</p>
    <div id="kPaper" class="kBoard kPad ${trace?'':'kBlank'}">${graphic()}<canvas width="420" height="420" aria-label="Practice writing" aria-describedby="kFeedback"></canvas></div>
    <div id="kFeedback" role="status" aria-live="polite"></div>
    <div id="kGrade" class="row"><button id="kUndo">Undo</button>${btn('Clear','K.write('+trace+')')}${trace?btn('Try from memory','K.write(false)','go'):btn('Check my work','K.reveal()','go')}</div>
@@ -176,15 +187,44 @@ window.K=(()=>{
   }
  }
  function reveal(){
-  finishWriting?.()
+  if(submitted)return
+  submitted=true
+  const result=finishWriting?.()
   $('kPaper').classList.remove('kBlank')
+  if(result){
+   const {matched,total,score}=result
+   previous={level:0,next:0,...record(character)}
+   const v={...previous,writing:[...(previous.writing||[]),score].slice(-5)}
+   const now=Date.now()
+   if(score<80)schedule(v,false,now)
+   else if(score<100){
+    v.level=Math.max(0,v.level-1)
+    v.next=Math.min(now+3600000,v.next>now?v.next:Infinity)
+   }else if(v.next<=now){
+    schedule(v,true,now)
+    const average=v.writing.reduce((a,b)=>a+b,0)/v.writing.length
+    v.next=now+Math.round((v.next-now)*(.5+average/200))
+   }
+   if(previous.next>now)v.next=Math.min(v.next,previous.next)
+   storeResult(v,now)
+   autoAt=v.at
+   $('kGrade').innerHTML=`<div><h2>${character} · ${card.reading}</h2>
+    <strong>${score}% · ${score===100?'All matched':score>=80?'Nearly there':'Needs practice'}</strong>
+    <p>${matched} of ${total} matched · Grade saved<br>${previous.next===v.next?'Earlier review kept':score<80?'Review in 10 minutes':score<100?'Review in an hour':'Level '+v.level} · ${new Date(v.next).toLocaleString()}</p>
+    <div class="row">${btn('Try again','K.write(false)')}${nextAction()}</div>
+    <details><summary>Correct this result</summary><p>Replace this grade with a manual review if the checker misread your writing or you forgot the reading.</p>
+    <div class="row">${btn('Again · 10 min','K.grade(false)')}${btn('Got it','K.grade(true)')}</div></details></div>`
+   return
+  }
   $('kGrade').innerHTML=`<div><h2>${character} · ${card.reading}</h2><p>${card.parts.map(p=>esc(partName(p))).join(' + ')}</p>
-   <p>Did you recall the shape and reading? The checker is approximate, so choose your own result.</p>
+   <p>No automatic grade. Did you recall the shape and reading?</p>
    <p>${btn('Try again','K.write(false)')}${btn('Trace','K.write(true)')}</p>
    <div class="row">${btn('Again · 10 min','K.grade(false)')}${btn('Got it','K.grade(true)','go')}</div></div>`
  }
  function review(){
-  const c=list.filter(dueNow).sort((a,b)=>record(a).next-record(b).next)[0]
+  // Lower scores can move a card ahead by at most one day.
+  const priority=c=>record(c).next+accuracy(c)*DAY/100
+  const c=list.filter(dueNow).sort((a,b)=>priority(a)-priority(b))[0]
   if(!c)return show(7)
   trail=[]
   reviewing=true
@@ -193,15 +233,23 @@ window.K=(()=>{
   card=cards[c]
   write(false)
  }
- function grade(ok){
-  const now=Date.now()
-  const v=(s.kanji??={})[character]??={level:0,next:0}
-  schedule(v,ok,now)
-  v.at=now
+ function storeResult(v,now){
+  v.at=Math.max(now,(record(character)?.at||0)+1)
+  ;(s.kanji??={})[character]=v
   activity()
   save()
+ }
+ function nextAction(){
   const more=list.some(dueNow),next=list.findIndex(c=>!record(c))
-  const action=reviewing&&more?btn('Next review →','K.review()','go'):next>=0?btn('Continue · '+list[next]+' →','K.open('+next+')','go'):btn('See progress','show(7)','go')
+  return reviewing&&more?btn('Next review →','K.review()','go'):next>=0?btn('Continue · '+list[next]+' →','K.open('+next+')','go'):btn('See progress','show(7)','go')
+ }
+ function grade(ok){
+  if(autoAt&&record(character)?.at!==autoAt)return show(7)
+  const now=Date.now()
+  const v={level:0,next:0,...(previous||record(character))}
+  schedule(v,ok,now)
+  storeResult(v,now)
+  const action=nextAction()
   display(`<div class="kCenter"><h2>${character} · ${esc(card.meaning)}</h2><p>Level ${v.level} · Next review ${ok?new Date(v.next).toLocaleString():'in 10 minutes'}</p>
    <div class="row">${btn('Study again','K.open('+index+')')}${action}</div></div>`)
  }
