@@ -1,6 +1,6 @@
-const cacheName='hibi-japanese-v18'
+const cacheName='hibi-japanese-v19'
 const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./audio.js?v=7',
-  './kanji-data.js','./handwriting.js','./kanji.js','./word-audio.js',...Array.from({length:36},(_,i)=>'./speech/'+i+'.js')]
+  './kanji-data.js','./kanji-usage.js','./handwriting.js','./kanji.js','./word-audio.js',...Array.from({length:36},(_,i)=>'./speech/'+i+'.js')]
 self.addEventListener('install', event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting()))
 })

@@ -58,7 +58,60 @@ window.Handwriting=(()=>{
   }
   return ''
  }
- function attach(board,names,trace){
+ // Each bit represents a separate skill. Keep five attempts without retaining pen coordinates.
+ const skills=['stroke count','stroke order','direction','stroke shape','placement','proportions','spacing','component position']
+ function assess(history,models,parts=[]){
+  const matched=history.filter(h=>!h.issue).length
+  const total=Math.max(models.length,history.length)
+  let errors=history.length===models.length?0:1,tip=''
+  for(const {issue} of history){
+   if(issue)errors|=issue.startsWith('Extra')?1:issue.startsWith('Out of')?2:issue.startsWith('Direction')?4:issue.startsWith('Move')?16:8
+  }
+  // Relative geometry is meaningful only when the corresponding strokes are present.
+  if(!(errors&3)&&models.length>1){
+   const actual=history.map(h=>measured(h.points))
+   function bounds(paths,ids){
+    const points=ids.flatMap(i=>paths[i].points)
+    const span=axis=>{
+     const a=points.map(p=>p[axis]),lo=Math.min(...a),hi=Math.max(...a)
+     return {size:hi-lo,mid:(lo+hi)/2}
+    }
+    return [span('x'),span('y')]
+   }
+   const ids=models.map((_,i)=>i)
+   const original=bounds(models,ids),drawn=bounds(actual,ids)
+   const scale=original.map(({size},i)=>drawn[i].size/Math.max(1,size))
+   if(original.every(p=>p.size>20)&&Math.abs(scale[0]-scale[1])>.24){
+    errors|=32
+    tip=scale[0]>scale[1]?'Make the character narrower or taller.':'Make the character wider or shorter.'
+   }
+   const groups=parts.map(([key,ids])=>({key,ids,model:bounds(models,ids),ink:bounds(actual,ids)}))
+   for(const [i,a] of groups.entries())for(const b of groups.slice(i+1)){
+    for(const axis of [0,1]){
+     const expected=b.model[axis].mid-a.model[axis].mid
+     const pair=a.key&&b.key&&a.ids.length>1&&b.ids.length>1
+     if(Math.abs(expected)<14){
+      const offset=b.ink[axis].mid-a.ink[axis].mid-expected
+      if(pair&&Math.abs(offset)>10){
+       errors|=128
+       tip='Move the '+b.key+' part starting at stroke '+(b.ids[0]+1)+' '+(axis?offset>0?'up':'down':offset>0?'left':'right')+'.'
+      }
+      continue
+     }
+     const change=(b.ink[axis].mid-a.ink[axis].mid-expected)*Math.sign(expected)
+     if(Math.abs(change)<Math.max(8,Math.abs(expected)*.24))continue
+     errors|=pair?128:64
+     const what=pair?a.key+' and '+b.key:'strokes '+(a.ids[0]+1)+' and '+(b.ids[0]+1)
+     const hint='Move '+what+(change>0?' closer together':' farther apart')+(axis?' vertically.':' horizontally.')
+     if(!tip||pair)tip=hint
+    }
+   }
+  }
+  // Do not penalize the same displaced strokes twice.
+  const score=Math.min(Math.round(100*matched/total),tip?90:100)
+  return {matched,total,score,errors,tip}
+ }
+ function attach(board,names,trace,parts,blind=false){
   const canvas=board.querySelector('canvas'),ctx=canvas.getContext('2d')
   const models=Array.from(board.querySelectorAll('path'),p=>sample(p.getTotalLength(),d=>p.getPointAtLength(d)))
   const feedback=$('kFeedback'),history=[]
@@ -82,7 +135,7 @@ window.Handwriting=(()=>{
   }
   function paint(){
    ctx.clearRect(0,0,109,109)
-   for(const entry of history)line(entry.points,entry.issue?'#ba4329':'#106252',2.4)
+   for(const entry of history)line(entry.points,entry.issue&&(!blind||finished)?'#ba4329':'#106252',2.4)
    if(active)line(active.points,'#173f38',2.4)
    if(models[hint]){
     const {points}=models[hint]
@@ -97,6 +150,12 @@ window.Handwriting=(()=>{
   }
   function update(){
    const n=history.length,total=models.length,missing=total-n
+   if(blind&&!finished){
+    feedback.textContent=n+' strokes drawn · Feedback after checking'
+    $('kUndo').disabled=!n
+    paint()
+    return
+   }
    const good=history.filter(h=>!h.issue).length
    const issues=history.map((h,i)=>h.issue?i:-1).filter(i=>i>=0)
    const first=issues[0]??n
@@ -148,11 +207,11 @@ window.Handwriting=(()=>{
    if(!history.length){feedback.textContent='Paper practice · compare your work with the guide.';return}
    update()
    if(trace)return
-   const matched=history.filter(h=>!h.issue).length
-   const total=Math.max(models.length,history.length)
-   return {matched,total,score:Math.round(100*matched/total)}
+   const result=assess(history,models,parts)
+   if(result.tip)feedback.innerHTML='<b>'+result.tip+'</b> '+feedback.innerHTML.replace('Shape and order match!','Check the balance.')
+   return result
   }
  }
- return {attach,check,measured}
+ return {attach,check,measured,assess,skills}
 })()
 

@@ -77,7 +77,119 @@ window.K=(()=>{
   const recent=record(c)?.writing
   return recent?.length?Math.round(recent.reduce((sum,n)=>sum+n,0)/recent.length):100
  }
+ // The queue stays on this device. Graded card records use the usual cross-device sync.
+ let session=null,position=0,wordIndex=-1
+ const usage=c=>window.kanjiUsage?.get(c)||[]
+ function vocab(){
+  const words=usage(character)
+  if(!words.length)return ''
+  const example=words.findIndex(v=>v.line)
+  const line=words[example]?.line
+  return `<div class="kUsage"><h3>Everyday Japanese</h3>
+   ${words.slice(0,5).map((v,i)=>`<div class="kEntry">${speaker(i)}<div><b lang="ja">${esc(v.word)}</b>　${esc(v.kana)}<br>${esc(v.meaning)}</div>${btn('Write '+character,'K.word('+i+')','kChip')}</div>`).join('')}
+   ${line?`<div class="box">${speaker(example,true)} <span lang="ja">${esc(line.ja)}</span><br>${esc(line.en)}</div>`:''}</div>`
+ }
+ function speaker(i,sentence=false){
+  return `<button aria-label="Hear ${sentence?'sentence':'word'}" class="kHear" onclick="K.listen(${i},this,${sentence})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg></button>`
+ }
+ function listen(i,button,sentence){
+  const v=usage(character)[i]
+  stopTrack()
+  if(sentence){
+   if(v.line.i!==undefined)return lineAudio(v.line.i,v.line.n,button)
+   return playJapanese(v.line.ja,v.line.ja,1,button)
+  }
+  if(v.lookup!==undefined)return playLookup(v.lookup,button,1)
+  playJapanese(v.word+'/'+v.kana,v.kana,1,button,window.wordAudio?.[v.word+'/'+v.kana])
+ }
+ function word(i){
+  wordIndex=i
+  write(false)
+ }
+ const tips=['Lift once between strokes.','Step through the model before writing.','Start each stroke at the blue dot.','Watch the turns and stroke lengths.','Use the centre lines to align your strokes.','Compare the height with the width.','Check the gaps between strokes.','Compare where each part sits against the grid.']
+ function coaching(c){
+  const recent=record(c)?.errors||[]
+  const counts=tips.map((_,i)=>recent.filter(mask=>mask&(1<<i)).length)
+  const high=Math.max(...counts),i=counts.indexOf(high)
+  return high>=2?`<small>${window.Handwriting.skills[i]} · ${high} of your last ${recent.length} attempts. ${tips[i]}</small>`:''
+ }
+ function plan(){
+  const difficult=list.filter(c=>accuracy(c)<100||record(c)?.level===0)
+   .sort((a,b)=>accuracy(a)-accuracy(b)||record(a).next-record(b).next).slice(0,5)
+  const due=list.filter(c=>dueNow(c)&&!difficult.includes(c)).sort((a,b)=>record(a).next-record(b).next)
+  const fresh=list.filter(c=>!record(c)).slice(0,5)
+  const queue=[]
+  const add=(chars,phase)=>chars.forEach(c=>queue.push({c,phase,before:record(c)?.writing?.at(-1)}))
+  add(difficult,'Focus')
+  add(due,'Review')
+  add(fresh,'New')
+  const pool=queue.length?[...fresh,...difficult,...due]:list.slice().sort((a,b)=>record(a).next-record(b).next)
+  add(pool.slice(0,5),'Test')
+  return {date:day(),queue,results:[]}
+ }
+ function savedSession(){
+  try{
+   const p=JSON.parse(localStorage.hibiDailyKanji||'null')
+   if(p?.date===day()&&p.queue.length&&p.queue.every(t=>list.includes(t.c)&&['Focus','Review','New','Test'].includes(t.phase))&&Array.isArray(p.results)&&p.results.length<=p.queue.length)return p
+  }catch{}
+ }
+ function saveSession(){
+  try{localStorage.hibiDailyKanji=JSON.stringify(session)}catch{}
+ }
+ function daily(){
+  if(page!==7)show(7)
+  session=savedSession()||plan()
+  saveSession()
+  reviewing=false
+  trail=[]
+  if(!full)toggleFull()
+  nextDaily()
+ }
+ function logAttempt(score,errors=0,manual=false){
+  if(!session)return
+  session.results[position]={score,errors,manual}
+  saveSession()
+ }
+ function nextDaily(){
+  stopTrack()
+  position=session.results.length
+  if(position>=session.queue.length)return summary()
+  const {c,phase}=session.queue[position]
+  character=c
+  index=order.indexOf(c)
+  card=cards[c]
+  const choices=usage(c).slice(0,5)
+  wordIndex=choices.length?(phase==='Test'?Math.min(1,choices.length-1):0):-1
+  write(phase==='New')
+ }
+ function summary(){
+  const {results,queue}=session
+  const avg=values=>Math.round(values.reduce((a,b)=>a+b,0)/values.length)
+  const tests=results.filter((r,i)=>queue[i].phase==='Test')
+  const changes=results.flatMap((r,i)=>{
+   const t=queue[i],first=queue.findIndex(x=>x.c===t.c)
+   const before=t.phase==='Test'&&first<i?results[first].score:t.before
+   return before==null?[]:[r.score-before]
+  })
+  const diff=changes.length?avg(changes):null
+  const weak=[...new Set(results.flatMap((r,i)=>r.score<100?[queue[i].c]:[]))].slice(0,8)
+  const manual=results.filter(r=>r.manual).length
+  const counts=tips.map((_,i)=>results.filter(r=>r.errors&(1<<i)).length)
+  const most=Math.max(...counts),skill=counts.indexOf(most)
+  display(`<div class="kSummary kCenter"><em>Daily practice complete</em><h2>${avg(results.map(r=>r.score))}% accuracy</h2>
+   <p>${results.length} attempts · ${queue.filter(t=>t.phase==='New').length} new kanji · Test ${avg(tests.map(r=>r.score))}%</p>
+   <p>${diff===null?'First session baseline':(diff>0?'+':'')+diff+' percentage points on repeat attempts'}${manual?' · '+manual+' self-graded':''}</p>
+   ${weak.length?'<p>Revisit　'+weak.join('　')+'</p>':'<p>All attempts matched.</p>'}
+   ${most>=2?'<p>Focus on '+window.Handwriting.skills[skill]+' · '+most+' attempts<br>'+tips[skill]+'</p>':''}
+   ${btn('Finish','show(7)','go')}</div>`)
+ }
+ function sessionButton(){
+  const saved=savedSession()
+  return btn(saved?saved.results.length===saved.queue.length?'Today’s results':'Resume · '+saved.results.length+'/'+saved.queue.length:'Start today’s practice','K.daily()','go')
+ }
+
  function home(){
+  session=null
   if(full)toggleFull()
   const n=list.filter(record).length,d=list.filter(dueNow).length,i=list.findIndex(c=>!record(c))
   const solid=list.filter(c=>record(c)?.level>=3).length
@@ -85,8 +197,8 @@ window.K=(()=>{
   return `<section class="kHero"><em>Kanji · 50 stages</em><h1>Build kanji from parts</h1>
    <p>${n} of 500 studied · ${solid} at level 3 or higher</p>
    <progress value="${n}" max="500" aria-label="Kanji studied"></progress>
-   <div class="row">${d?btn('Review due · '+d,'K.review()','go'):''}
-   ${i<0?'All 500 studied':btn((n?'Continue':'Start')+' · '+list[i]+' →','K.open('+i+')',d?'':'go')}</div></section>
+   <div class="row">${sessionButton()}${d?btn('Review due · '+d,'K.review()'):''}
+   ${i<0?'All 500 studied':btn((n?'Continue':'Start')+' · '+list[i]+' →','K.open('+i+')')}</div></section>
    <section class="kList">
    <input type="search" aria-label="Search all 500 by kanji, meaning, kana or component" placeholder="Search all 500 kanji" oninput="K.search(this.value)">
    <div id="kGroups">${browse()}</div></section>
@@ -97,7 +209,8 @@ window.K=(()=>{
    <p>Tap a part to see its strokes. The dictionary radical is the part used to look up a kanji. Other parts can suggest a sound or a meaning. Memory cues are visual reminders.</p>
    <p>Say the meaning and a reading. Trace the shape and try writing it from memory. A dot marks where the kana ending starts. Words may use another reading.</p>
    <p>The pad checks shape, direction and order after each stroke. Green strokes match the model. Red strokes need another look. The blue dot marks where to start the dashed guide. Use Undo to retry.</p>
-   <p>Tap “Check my work” to save a writing grade. Each stroke must match in shape, position, direction and order. Missing and extra strokes reduce your score. Undo lets you correct a stroke before submitting.</p>
+   <p>Daily practice starts with up to five difficult kanji, then the remaining due reviews, up to five new kanji and a short test without live hints. Pause saves your place on this device for today.</p>
+   <p>Tap “Check my work” to save a writing grade. Each stroke must match in shape, position, direction and order. Missing and extra strokes reduce your score. Uneven proportions, spacing or component placement cap the grade at 90%. Undo lets you correct a stroke before submitting.</p>
    <p>Below 80% brings the kanji back in 10 minutes. At 80–99%, review within an hour. A perfect score on a due card increases the interval, up to 60 days. Early practice never postpones an upcoming review. Tracing is ungraded. Leave the pad blank to grade paper practice yourself.</p></details></section>
    <small>Stroke paths and component groups adapted from <a href="https://kanjivg.tagaini.net/">KanjiVG</a> © Ulrich Apel. Adapted data licensed under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</small>`
  }
@@ -155,6 +268,8 @@ window.K=(()=>{
   window.scrollTo(0,0)
  }
  function open(i,linked=false){
+  wordIndex=-1
+  session=null
   if(full)toggleFull()
   if(!linked)trail=[]
   reviewing=false
@@ -171,6 +286,7 @@ window.K=(()=>{
    <div class="row">${btn('← Back','K.move(-1)','kChip')}${btn('Next stroke →','K.move(1)','kChip')}</div>
    <small id="kCaption" aria-live="polite">${card.paths.length} stroke${card.paths.length===1?'':'s'}</small></div>
    <div><h2>${character} · ${esc(card.meaning)}</h2>
+   ${coaching(character)}
    ${record(character)?.writing?.length?`<p><b>Writing average · ${accuracy(character)}%</b><br><small>Recent grades · ${record(character).writing.join('% → ')}%<br>${dueNow(character)?'Due now':'Next review '+new Date(record(character).next).toLocaleString()}</small></p>`:''}
    <p>One reading　<b lang="ja">${card.reading}</b><br>
    <span class="jp" lang="ja">${esc(word)}</span>　${esc(kana)} · ${esc(en)}</p>
@@ -179,6 +295,7 @@ window.K=(()=>{
    ${cues[character]?'<p class="box">'+cues[character]+'</p>':''}
    <div class="row controls">${new Set(card.parts.map(partName)).size>1?btn('Spot the part','K.challenge()'):''}${btn('Trace','K.write(true)')}${btn('Write from memory','K.write(false)','go')}</div>
    </div></div>
+   ${vocab()}
    ${trail.length?btn('↩ Return to '+list[trail.at(-1)],'K.back()'):''}
    ${prior.length?'<h3>Earlier building blocks</h3><div class="row">'+links(prior)+'</div>':''}
    ${family.length?'<h3>Find '+character+' in</h3><div class="row">'+links(family)+'</div>':''}
@@ -211,6 +328,7 @@ window.K=(()=>{
  for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener?.(event,syncFull)
  window.addEventListener('keydown',e=>{if(full&&e.key==='Escape')toggleFull()})
  function advance(i){
+  wordIndex=-1
   if(!full)return open(i)
   reviewing=false
   trail=[]
@@ -220,12 +338,18 @@ window.K=(()=>{
   write(true)
  }
  function write(trace){
+  const phase=session?.queue[position]?.phase
+  const target=usage(character)[wordIndex]
+  const heading=target?esc(trace?target.word:target.word.replaceAll(character,'□'))+' · '+esc(target.kana):esc(card.meaning)
+  const intro=phase==='New'&&trace?'<small>'+card.parts.map(p=>esc(partName(p))).join(' + ')+'</small>':''
   submitted=false
   previous=autoAt=null
   display(`<div class="kCenter kWriting"><div class="kWriteHead">
-   <div><em>${trace?'Trace the strokes':reviewing?'Review from memory':'Write from memory'}</em>
-   <h2>${esc(card.meaning)}</h2>
-   ${list.some(c=>c!==character&&name(c)===card.meaning)?'<small>In '+esc(card.example[1])+' · '+esc(card.example[2])+'</small>':''}</div>
+   <div><em>${phase?phase+' · '+(position+1)+' / '+session.queue.length+' · ':''}${trace?'Trace the strokes':target?'Write the missing kanji':reviewing?'Review from memory':'Write from memory'}</em>
+   <h2>${heading}${target?speaker(wordIndex):''}</h2>
+   ${target?'<small>'+esc(target.meaning)+'</small>':list.some(c=>c!==character&&name(c)===card.meaning)?'<small>In '+esc(card.example[1])+' · '+esc(card.example[2])+'</small>':''}
+   ${intro?'<br>'+intro:''}</div>
+   ${session?btn('Pause','show(7)','kChip'):''}
    <button id="kExpand" onclick="K.toggleFull()"><span>⛶ Full screen</span><span>Exit full screen</span></button></div>
    <p class="kInstructions">${trace?'Trace from the blue dot. Practice is ungraded.':'Write the kanji. “Check my work” saves your grade and schedules your review.'}</p>
    <div class="kWorkspace">
@@ -234,8 +358,8 @@ window.K=(()=>{
    <div id="kFeedback" role="status" aria-live="polite"></div>
    <div id="kGrade" class="row"><button id="kUndo">Undo</button>${btn('Clear','K.write('+trace+')')}${trace?btn('Try from memory','K.write(false)','go'):btn('Check my work','K.reveal()','go')}</div>
    <div class="kExtras"><label class="kPen"><input type="checkbox" id="kPenOnly">Pencil only</label>
-   ${btn('Study parts','K.open('+index+',true)','kChip')}</div></div></div></div>`)
-  finishWriting=window.Handwriting?.attach($('kPaper'),card.types.map(t=>strokes[t]),trace)
+   ${session?'':btn('Study parts','K.open('+index+',true)','kChip')}</div></div></div></div>`)
+  finishWriting=window.Handwriting?.attach($('kPaper'),card.types.map(t=>strokes[t]),trace,card.parts,phase==='Test')
   if(!finishWriting){
    const canvas=$('kPaper').querySelector('canvas')
    canvas.onpointerdown=canvas.onpointermove=ink
@@ -252,7 +376,7 @@ window.K=(()=>{
   if(result){
    const {matched,total,score}=result
    previous={level:0,next:0,...record(character)}
-   const v={...previous,writing:[...(previous.writing||[]),score].slice(-5)}
+   const v={...previous,writing:[...(previous.writing||[]),score].slice(-5),errors:[...(previous.errors||[]),result.errors||0].slice(-5)}
    const now=Date.now()
    if(score<80)schedule(v,false,now)
    else if(score<100){
@@ -265,8 +389,11 @@ window.K=(()=>{
    }
    if(previous.next>now)v.next=Math.min(v.next,previous.next)
    storeResult(v,now)
+   logAttempt(score,result.errors)
    autoAt=v.at
-   $('kGrade').innerHTML=`<div><h2>${character} · ${card.reading}</h2>
+   const target=usage(character)[wordIndex]
+   $('kGrade').innerHTML=`<div><h2>${target?esc(target.word)+' · '+esc(target.kana):character+' · '+card.reading}</h2>
+    ${coaching(character)}
     <strong>${score}% · ${score===100?'All matched':score>=80?'Nearly there':'Needs practice'}</strong>
     <p>${matched} of ${total} matched · Grade saved<br>${previous.next===v.next?'Earlier review kept':score<80?'Review in 10 minutes':score<100?'Review in an hour':'Level '+v.level} · ${new Date(v.next).toLocaleString()}</p>
     <div class="row">${btn('Try again','K.write(false)')}${nextAction()}</div>
@@ -280,6 +407,7 @@ window.K=(()=>{
    <div class="row">${btn('Again · 10 min','K.grade(false)')}${btn('Got it','K.grade(true)','go')}</div></div>`
  }
  function review(){
+  wordIndex=-1
   // Lower scores can move a card ahead by at most one day.
   const priority=c=>record(c).next+accuracy(c)*DAY/100
   const c=list.filter(dueNow).sort((a,b)=>priority(a)-priority(b))[0]
@@ -298,6 +426,7 @@ window.K=(()=>{
   save()
  }
  function nextAction(){
+  if(session)return btn(position+1===session.queue.length?'See results':'Next →','K.nextDaily()','go')
   const more=list.some(dueNow),next=list.findIndex(c=>!record(c))
   return reviewing&&more?btn('Next review →','K.review()','go'):next>=0?btn('Continue · '+list[next]+' →','K.advance('+next+')','go'):btn('See progress','show(7)','go')
  }
@@ -307,6 +436,7 @@ window.K=(()=>{
   const v={level:0,next:0,...(previous||record(character))}
   schedule(v,ok,now)
   storeResult(v,now)
+  logAttempt(ok?100:0,0,true)
   const action=nextAction()
   if(full){
    $('kGrade').innerHTML=`<div><h2>${character} · ${esc(card.meaning)}</h2><p>Next review ${new Date(v.next).toLocaleString()}</p><div class="row">${btn('Try again','K.write(false)')}${action}</div></div>`
@@ -315,7 +445,7 @@ window.K=(()=>{
   display(`<div class="kCenter"><h2>${character} · ${esc(card.meaning)}</h2><p>Level ${v.level} · Next review ${ok?new Date(v.next).toLocaleString():'in 10 minutes'}</p>
    <div class="row">${btn('Study again','K.open('+index+')')}${action}</div></div>`)
  }
- return {home,stage,open,move,select,challenge,write,reveal,grade,review,toggleFull,advance,
+ return {home,stage,open,move,select,challenge,write,reveal,grade,review,toggleFull,advance,listen,word,daily,nextDaily,plan,coaching,
   link(i){trail.push(index);open(i,true)},back(){open(trail.pop(),true)},
   search(q){$('kGroups').innerHTML=browse(q)}}
 })()
