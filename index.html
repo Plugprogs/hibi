@@ -78,8 +78,11 @@ button.go:hover,button.on:hover,button.playing:hover{background:#103f36;color:wh
 .kChip{font-size:15px;padding:8px 10px}.kChip[aria-pressed=true]{outline:2px solid #17574b}
 .kChip b{display:inline-block;border-bottom:4px solid var(--tone);font-size:20px;margin-right:6px}
 .kPair{display:grid;grid-template-columns:1fr 1.3fr;gap:20px;align-items:center}
-.kList{margin-top:16px}.kList summary{font-weight:500}
-.kList input{width:100%;margin-bottom:14px}
+.kStage{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px}
+.kStage select,.kStage button{min-height:44px;padding:6px;font-weight:600;text-align:center}
+.kStage button:disabled{opacity:.4;cursor:default}
+.kStage select{width:100%;font-size:clamp(13px,3.8vw,16px)}
+.kList input{width:100%;margin-bottom:10px}
 @media(max-width:720px){.kTiles{grid-template-columns:repeat(5,1fr)}.kPair{display:block}.kBoard{max-width:220px}.kCenter{margin-bottom:14px}}
 </style>
 <header><strong><i>日</i> Hibi <small> / Everyday Japanese</small></strong><nav id="nav"></nav></header><main><div id="notice"></div><div id="app"></div><div id="playback" role="status"></div></main>

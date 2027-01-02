@@ -40,6 +40,11 @@ window.K=(()=>{
    return `<button class="k${state}" lang="ja" aria-label="${c} ${esc(name(c))} ${state}" onclick="K.open(${order.indexOf(c)})">${c}</button>`
   }).join('')+'</div>'
  }
+ let selectedStage=null
+ function currentStage(){
+  const next=list.findIndex(c=>!record(c))
+  return next<0?49:Math.floor(next/10)
+ }
  function browse(query=''){
   const q=query.trim().toLowerCase()
   if(q){
@@ -50,11 +55,23 @@ window.K=(()=>{
    })
    return matches.length?matches.length+' matches'+tiles(matches):'No matches. Try 木 or water.'
   }
-  const next=list.findIndex(c=>!record(c))
-  return Array.from({length:50},(_,j)=>{
+  const current=currentStage(),stage=selectedStage??current
+  const options=Array.from({length:50},(_,j)=>{
    const group=list.slice(j*10,j*10+10)
-   return `<details ${j===Math.floor(next/10)?'open':''}><summary>Stage ${j+1}　<span lang="ja">${group[0]} → ${group[9]}</span> · ${group.filter(record).length}/10</summary>${tiles(group)}</details>`
+   return `<option value="${j}" ${stage===j?'selected':''}>Stage ${j+1} · ${group[0]}–${group[9]} · ${group.filter(record).length}/10</option>`
   }).join('')
+  return `<div class="kStage">
+   <button id="kPrev" aria-label="Previous stage" onclick="K.stage(${stage-1},this.id)" ${stage===0?'disabled':''}>←</button>
+   <select id="kJump" aria-label="Choose a kanji stage" onchange="K.stage(Number(this.value),this.id)">${options}</select>
+   <button id="kNext" aria-label="Next stage" onclick="K.stage(${stage+1},this.id)" ${stage===49?'disabled':''}>→</button>
+   </div>${tiles(list.slice(stage*10,stage*10+10))}
+   <div class="row"><small>Green · studied　Peach · due</small>${stage!==current?btn('Current stage','K.stage('+current+')','kChip'):''}</div>`
+ }
+ function stage(j,focus){
+  if(!Number.isInteger(j)||j<0||j>=50)return
+  selectedStage=j===currentStage()?null:j
+  $('kGroups').innerHTML=browse()
+  $(focus&&!$(focus).disabled?focus:'kJump').focus({preventScroll:true})
  }
  function accuracy(c){
   const recent=record(c)?.writing
@@ -69,19 +86,18 @@ window.K=(()=>{
    <progress value="${n}" max="500" aria-label="Kanji studied"></progress>
    <div class="row">${d?btn('Review due · '+d,'K.review()','go'):''}
    ${i<0?'All 500 studied':btn((n?'Continue':'Start')+' · '+list[i]+' →','K.open('+i+')',d?'':'go')}</div></section>
+   <section class="kList">
+   <input type="search" aria-label="Search all 500 by kanji, meaning, kana or component" placeholder="Search all 500 kanji" oninput="K.search(this.value)">
+   <div id="kGroups">${browse()}</div></section>
    ${weak.length?`<section><h2>Writing to revisit</h2><p>Lowest average scores from up to five recent attempts. Tap a kanji to practise.</p>
     <div class="row">${weak.map(c=>btn(c+' · '+accuracy(c)+'%'+(dueNow(c)?' · Due':''),'K.open('+order.indexOf(c)+')')).join('')}</div></section>`:''}
-   <section><h2>How the pieces fit</h2>
+   <section><details><summary>How to study and review kanji</summary>
    <p>Start with strokes, then learn shapes you’ll meet again. A tree 木 becomes a grove 林 and then a forest 森. A part can also change shape. Look for the person 人 on the left of 休 as 亻.</p>
-   <details><summary>How to study and review</summary>
    <p>Tap a part to see its strokes. The dictionary radical is the part used to look up a kanji. Other parts can suggest a sound or a meaning. Memory cues are visual reminders.</p>
    <p>Say the meaning and a reading. Trace the shape and try writing it from memory. A dot marks where the kana ending starts. Words may use another reading.</p>
    <p>The pad checks shape, direction and order after each stroke. Green strokes match the model. Red strokes need another look. The blue dot marks where to start the dashed guide. Use Undo to retry.</p>
    <p>Tap “Check my work” to save a writing grade. Each stroke must match in shape, position, direction and order. Missing and extra strokes reduce your score. Undo lets you correct a stroke before submitting.</p>
    <p>Below 80% brings the kanji back in 10 minutes. At 80–99%, review within an hour. A perfect score on a due card increases the interval, up to 60 days. Early practice never postpones an upcoming review. Tracing is ungraded. Leave the pad blank to grade paper practice yourself.</p></details></section>
-   <section class="kList"><h2>Explore all 500</h2><p>Green means studied. Peach means due.</p>
-   <input type="search" aria-label="Search kanji" placeholder="Kanji, meaning, kana or part" oninput="K.search(this.value)">
-   <div id="kGroups">${browse()}</div></section>
    <small>Stroke paths and component groups adapted from <a href="https://kanjivg.tagaini.net/">KanjiVG</a> © Ulrich Apel. Adapted data licensed under <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>.</small>`
  }
  function graphic(){
@@ -253,7 +269,7 @@ window.K=(()=>{
   display(`<div class="kCenter"><h2>${character} · ${esc(card.meaning)}</h2><p>Level ${v.level} · Next review ${ok?new Date(v.next).toLocaleString():'in 10 minutes'}</p>
    <div class="row">${btn('Study again','K.open('+index+')')}${action}</div></div>`)
  }
- return {home,open,move,select,challenge,write,reveal,grade,review,
+ return {home,stage,open,move,select,challenge,write,reveal,grade,review,
   link(i){trail.push(index);open(i,true)},back(){open(trail.pop(),true)},
   search(q){$('kGroups').innerHTML=browse(q)}}
 })()

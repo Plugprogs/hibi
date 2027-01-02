@@ -1,4 +1,4 @@
-const cacheName='hibi-japanese-v15'
+const cacheName='hibi-japanese-v16'
 const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./audio.js?v=7',
   './kanji-data.js','./handwriting.js','./kanji.js','./word-audio.js',...Array.from({length:36},(_,i)=>'./speech/'+i+'.js')]
 self.addEventListener('install', event=>{
