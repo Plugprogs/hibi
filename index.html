@@ -33,6 +33,7 @@ button.playing{background:#17574b;color:white}
 .gloss:not(:empty){display:flex;align-items:center;gap:10px;margin:8px 0;padding:6px 10px;border-radius:10px;background:white}
 .gloss strong{display:block;font-size:23px;line-height:1.4}.gloss>button{margin-left:auto;align-self:flex-start;padding:6px;font-size:14px}
 .word .row{gap:6px;margin-top:8px}.word button{padding:8px 10px;min-height:42px;font-size:14px}
+.word button svg{display:block;position:static;width:22px;height:22px;opacity:1}
 .gloss .word{min-width:0;overflow-wrap:anywhere}.word .roman{padding:0}
 .word small{display:block;border-top:1px solid #d6ddd5;margin-top:6px;padding-top:6px}
 .reading,.meaning,.roman{display:none;color:#456255;font-size:15px;padding-left:42px;overflow-wrap:anywhere}
@@ -627,7 +628,7 @@ function wordCard(index,character){
  return `<div class="word"><strong lang="ja">${esc(word)}</strong>
  <div lang="ja">${esc(kana)}</div><div class="roman" lang="ja-Latn">${esc(latin)}</div>
  <div>${esc(meaning)}</div>
- <div class="row"><button onclick="playLookup(${index},this,1)" aria-label="Hear word ${esc(word)}">Hear word</button>
+ <div class="row"><button onclick="playLookup(${index},this,1)" aria-label="Hear word ${esc(word)}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg></button>
  <button onclick="playLookup(${index},this,.76)" aria-label="Hear ${esc(word)} slowly">Slow</button></div>
  <small>Kanji · <b lang="ja">${character}</b> — ${esc(kanjiMeanings[character])}</small></div>
  <button onclick="lookupKanji(this)">Close</button>`
