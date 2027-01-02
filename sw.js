@@ -1,6 +1,6 @@
-const cacheName='hibi-japanese-v19'
-const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./audio.js?v=7',
-  './kanji-data.js','./kanji-usage.js','./handwriting.js','./kanji.js','./word-audio.js',...Array.from({length:36},(_,i)=>'./speech/'+i+'.js')]
+const cacheName='hibi-japanese-v20'
+const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./audio.js?v=8',
+  './kanji-data.js','./kanji-usage.js','./handwriting.js','./kanji.js','./word-audio.js?v=8',...Array.from({length:36},(_,i)=>'./speech/'+i+'.js')]
 self.addEventListener('install', event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting()))
 })
@@ -10,11 +10,11 @@ self.addEventListener('activate', event=>{
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url)
   if(event.request.method!=='GET'||!url.href.startsWith(self.registration.scope)||url.searchParams.has('code')||url.searchParams.has('state'))return
-  const path='./'+url.pathname.slice(new URL(self.registration.scope).pathname.length)+(url.pathname.endsWith('/audio.js')?url.search:'')
+  const path='./'+url.pathname.slice(new URL(self.registration.scope).pathname.length)+(/\/(word-)?audio\.js$/.test(url.pathname)?url.search:'')
   if(!files.includes(path))return
   event.respondWith((async()=>{
     const cache=await caches.open(cacheName)
-    if(path.startsWith('./speech/')||path==='./word-audio.js'){
+    if(path.startsWith('./speech/')||path.startsWith('./word-audio.js?')||path.startsWith('./audio.js?')){
       const stored=await cache.match(path)
       if(stored)return stored
     }

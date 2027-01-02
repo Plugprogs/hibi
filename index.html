@@ -1137,6 +1137,9 @@ const vocabularyReadings=new Map(all.slice(0,288).map(([word,kana])=>[word,kana]
 function playLookup(index,button,rate){
  stopTrack()
  const [word,kana]=dialogueWords[index]
+ playReading(word,kana,button,rate)
+}
+function playReading(word,kana,button,rate=1){
  const key=word+'/'+kana
  const clip=window.wordAudio?.[key]||(vocabularyReadings.get(word)===kana?window.hibiAudio?.[word]:null)
  playJapanese(key,kana,rate,button,clip)
@@ -1230,4 +1233,4 @@ function checkWeek(w){show(3);$('week'+w).scrollIntoView()}
 show(5)
 if(authHost&&location.search&&new URLSearchParams(location.search).has('state'))finishSignIn()
 else if(token)syncNow()
-</script><script defer src="./audio.js?v=7"></script><script defer src="./kanji-data.js"></script><script defer src="./kanji-usage.js"></script><script defer src="./handwriting.js"></script><script defer src="./kanji.js"></script><script async src="./word-audio.js"></script></html>
+</script><script defer src="./audio.js?v=8"></script><script defer src="./kanji-data.js"></script><script defer src="./kanji-usage.js"></script><script defer src="./handwriting.js"></script><script defer src="./word-audio.js?v=8"></script><script defer src="./kanji.js"></script></html>

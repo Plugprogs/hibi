@@ -99,8 +99,7 @@ window.K=(()=>{
    if(v.line.i!==undefined)return lineAudio(v.line.i,v.line.n,button)
    return playJapanese(v.line.ja,v.line.ja,1,button)
   }
-  if(v.lookup!==undefined)return playLookup(v.lookup,button,1)
-  playJapanese(v.word+'/'+v.kana,v.kana,1,button,window.wordAudio?.[v.word+'/'+v.kana])
+  playReading(v.word,v.kana,button)
  }
  function word(i){
   wordIndex=i
