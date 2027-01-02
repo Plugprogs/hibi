@@ -182,6 +182,12 @@ button.go:hover,button.on:hover,button.playing:hover{background:#103f36;color:wh
 .kText rt{font-size:.5em;color:#8d4428}
 #kLookup{margin-bottom:18px}
 @media(min-width:860px){.kLevels{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.voiceRow{display:grid;grid-template-columns:1fr auto;gap:8px;margin:8px 0}
+.voiceRow button{min-height:50px;overflow-wrap:anywhere}
+.voiceRow button:first-child{text-align:left}
+.voiceRow span{font-size:13px;font-weight:400}
+#voiceLab small{display:block;margin:8px 0}
+#voiceLab .row button{min-height:46px}
 </style>
 <header><strong><i>日</i> Hibi <small> / Everyday Japanese</small></strong><nav id="nav"></nav></header><main><div id="notice"></div><div id="app"></div><div id="playback" role="status"></div></main>
 <script>
@@ -589,7 +595,7 @@ function show(n=0){
  if(page===4&&n!==4&&token)queueSync(500)
  page=n
  $('nav').innerHTML=[5,0,7,2,1,3].map(j=>btn(['Lesson','Course','Review','Progress','','Today','','Kanji'][j],'show('+j+')',j===n||n===4&&j===2?'on':'')).join('')
- $('app').innerHTML=[lesson,course,review,progressPage,quiz,dashboard,syncPanel,()=>window.K?.home()||'Kanji is loading. Tap Kanji again in a moment.'][n]()
+ $('app').innerHTML=[lesson,course,review,progressPage,quiz,dashboard,syncPanel,()=>window.K?.home()||'Kanji is loading. Tap Kanji again in a moment.',()=>window.Voices?.home()||'Loading voices…'][n]()
  if(n===0&&document.head)loadScene(s.i)
  window.scrollTo(0,0)
  if(n===4&&q.length)$('answer').focus()
@@ -620,7 +626,7 @@ function dashboard(){
  ${btn('Go to lesson','go('+i+')')} ${focus.length?btn('Weak words · '+Math.min(8,focus.length),'start(-2)'):''}
  </section></div>
  <section class="row"><b>Vocabulary bank · ${savedIds().length}</b>${btn('Review saved words','show(2)')}</section>
- <section class="row"><b>Kanji · ${Object.keys(s.kanji||{}).length}/2,138 written</b>${btn('Daily kanji practice','window.K?K.daily():show(7)','go')}${btn('Study kanji','show(7)')}<small>${Object.values(s.kanji||{}).filter(v=>v.next<=Date.now()).length} writing reviews due</small></section>
+ <section class="row"><b>Kanji · ${Object.keys(s.kanji||{}).length}/2,138 written</b>${btn('Daily kanji practice','window.K?K.daily():show(7)','go')}${btn('Study kanji','show(7)')}${btn('Compare voices','show(8)')}<small>${Object.values(s.kanji||{}).filter(v=>v.next<=Date.now()).length} writing reviews due</small></section>
  <section><em>Conversation practice</em><h2>${lessons[i].title}</h2>
  <p>Listen, speak along, then rebuild or write the lines from memory.</p>
  <div class="row">${btn('Listening test','openPractice('+i+',1)','go')} ${btn('Role-play','openPractice('+i+',0)')}</div>
@@ -1175,7 +1181,10 @@ function playWord(index,button){
  const [word,reading]=all[index]
  playJapanese(word,reading,1,button)
 }
-function playJapanese(key,reading,rate,button,recording,done){
+function japaneseVoices(){
+ return (window.speechSynthesis?.getVoices?.()||[]).filter(v=>/^ja(?:[-_]|$)/i.test(v.lang))
+}
+function playJapanese(key,reading,rate,button,recording,done,preview){
  const previous=currentSound
  clearTimeout(playbackTimer)
  playingButton?.classList.remove('playing')
@@ -1190,24 +1199,28 @@ function playJapanese(key,reading,rate,button,recording,done){
   if(currentSound!==sound)return
   currentSound=null
   button.classList.remove('playing')
-  status.textContent=failed?'Audio unavailable. Check site sound permissions and reload online.':''
+  status.textContent=typeof failed==='string'?failed:failed?'Audio unavailable. Check site sound permissions and reload online.':''
   if(done){if(failed)stopTrack();else done()}
   if(failed)playbackTimer=setTimeout(()=>status.textContent='',5500)
  }
  function fallback(){
   if(currentSound!==sound||sound.speech)return
   try{
+   if(preview&&!preview.device)return finish('Sample unavailable. Reload online to try again.')
    const synth=window.speechSynthesis
+   const voices=japaneseVoices()
+   const voice=preview?voices.find(v=>v.voiceURI===preview.device.voiceURI&&v.name===preview.device.name):voices[0]
+   if(!voice)return finish('Japanese voice unavailable. Reload online or install a Japanese voice.')
    const u=sound.speech=new SpeechSynthesisUtterance(reading)
-   const voice=synth.getVoices().find(v=>/^ja(-|$)/i.test(v.lang))
-   if(voice)u.voice=voice
+
+   u.voice=voice
    u.lang='ja-JP';u.rate=rate
    u.onend=()=>finish()
    u.onerror=()=>finish(true)
    synth.speak(u)
   }catch{finish(true)}
  }
- const clip=recording||window.hibiAudio?.[key]
+ const clip=preview?recording:recording||window.hibiAudio?.[key]
  if(!clip)return fallback()
  try{
   const audio=sound.audio=new Audio('data:audio/mpeg;base64,'+clip)
@@ -1260,4 +1273,4 @@ function checkWeek(w){show(3);$('week'+w).scrollIntoView()}
 show(5)
 if(authHost&&location.search&&new URLSearchParams(location.search).has('state'))finishSignIn()
 else if(token)syncNow()
-</script><script defer src="./audio.js?v=10"></script><script defer src="./kanji-data.js"></script><script defer src="./kanji-usage.js"></script><script defer src="./kanji-extension.js"></script><script defer src="./fsrs.js"></script><script defer src="./mastery.js"></script><script defer src="./mnemonics.js"></script><script defer src="./reader.js"></script><script defer src="./handwriting.js"></script><script defer src="./word-audio.js?v=10"></script><script defer src="./kanji-audio.js?v=9"></script><script defer src="./kanji.js"></script><script defer src="./extra-audio.js?v=10"></script></html>
+</script><script defer src="./audio.js?v=10"></script><script defer src="./kanji-data.js"></script><script defer src="./kanji-usage.js"></script><script defer src="./kanji-extension.js"></script><script defer src="./fsrs.js"></script><script defer src="./mastery.js"></script><script defer src="./mnemonics.js"></script><script defer src="./reader.js"></script><script defer src="./handwriting.js"></script><script defer src="./word-audio.js?v=10"></script><script defer src="./kanji-audio.js?v=9"></script><script defer src="./kanji.js"></script><script defer src="./voice-samples.js"></script><script defer src="./voices.js"></script><script defer src="./extra-audio.js?v=10"></script></html>
