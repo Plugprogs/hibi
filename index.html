@@ -31,7 +31,8 @@ button.playing{background:#17574b;color:white}
 .spoken .kanji{font:inherit;min-width:24px;background:none;border-radius:5px;text-decoration:underline dotted #528477;text-underline-offset:5px}
 .spoken .kanji:hover,.spoken .kanji[aria-expanded=true]{background:#17574b;color:white}
 .gloss:not(:empty){display:flex;align-items:center;gap:10px;margin:8px 0;padding:6px 10px;border-radius:10px;background:white}
-.gloss strong{display:block;font-size:23px;line-height:1.4}.gloss button{margin-left:auto;align-self:flex-start;padding:6px;font-size:14px}
+.gloss strong{display:block;font-size:23px;line-height:1.4}.gloss>button{margin-left:auto;align-self:flex-start;padding:6px;font-size:14px}
+.word .row{gap:6px;margin-top:8px}.word button{padding:8px 10px;min-height:42px;font-size:14px}
 .gloss .word{min-width:0;overflow-wrap:anywhere}.word .roman{padding:0}
 .word small{display:block;border-top:1px solid #d6ddd5;margin-top:6px;padding-top:6px}
 .reading,.meaning,.roman{display:none;color:#456255;font-size:15px;padding-left:42px;overflow-wrap:anywhere}
@@ -609,6 +610,7 @@ function toggleRoman(on){
 }
 function lookupKanji(button){
  const turn=button.closest('.turn'),panel=turn.querySelector('.gloss')
+ if(playingButton&&panel.contains(playingButton))stopTrack()
  const previous=turn.querySelector('[aria-expanded="true"]')
  previous?.setAttribute('aria-expanded','false')
  if(button===previous||button.closest('.gloss')){
@@ -625,6 +627,8 @@ function wordCard(index,character){
  return `<div class="word"><strong lang="ja">${esc(word)}</strong>
  <div lang="ja">${esc(kana)}</div><div class="roman" lang="ja-Latn">${esc(latin)}</div>
  <div>${esc(meaning)}</div>
+ <div class="row"><button onclick="playLookup(${index},this,1)" aria-label="Hear word ${esc(word)}">Hear word</button>
+ <button onclick="playLookup(${index},this,.76)" aria-label="Hear ${esc(word)} slowly">Slow</button></div>
  <small>Kanji · <b lang="ja">${character}</b> — ${esc(kanjiMeanings[character])}</small></div>
  <button onclick="lookupKanji(this)">Close</button>`
 }
@@ -720,6 +724,14 @@ function journal(id){return `<textarea lang="ja" aria-label="Japanese journal" p
 function size(v=''){return (v.match(/[一-龯々ぁ-んァ-ヶー]/g)||[]).length+' Japanese characters · Autosaves in this browser'}
 function note(id,e){s.notes[id]=e.value;stamp('notes'+id);if((e.value.match(/[一-龯々ぁ-んァ-ヶー]/g)||[]).length>=5)activity().wrote=true;$('c'+id).textContent=size(e.value);save()}
 let currentSound,playingButton,playbackTimer
+const vocabularyReadings=new Map(all.map(([word,kana])=>[word,kana]))
+function playLookup(index,button,rate){
+ stopTrack()
+ const [word,kana]=dialogueWords[index]
+ const key=word+'/'+kana
+ const clip=window.wordAudio?.[key]||(vocabularyReadings.get(word)===kana?window.hibiAudio?.[word]:null)
+ playJapanese(key,kana,rate,button,clip)
+}
 function playWord(index,button){
  stopTrack()
  const [word,reading]=all[index]
@@ -808,4 +820,4 @@ function checkWeek(w){show(3);$('week'+w).scrollIntoView()}
 show(5)
 if(authHost&&location.search&&new URLSearchParams(location.search).has('state'))finishSignIn()
 else if(token)syncNow()
-</script><script defer src="./audio.js?v=7"></script></html>
+</script><script defer src="./audio.js?v=7"></script><script async src="./word-audio.js"></script></html>
