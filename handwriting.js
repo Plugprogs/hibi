@@ -62,6 +62,13 @@ window.Handwriting=(()=>{
   const canvas=board.querySelector('canvas'),ctx=canvas.getContext('2d')
   const models=Array.from(board.querySelectorAll('path'),p=>sample(p.getTotalLength(),d=>p.getPointAtLength(d)))
   const feedback=$('kFeedback'),history=[]
+  const penOnly=$('kPenOnly')
+  if(penOnly){
+   try{penOnly.checked=localStorage.hibiPenOnly==='1'}catch{}
+   penOnly.onchange=()=>{
+    try{localStorage.hibiPenOnly=penOnly.checked?'1':'0'}catch{}
+   }
+  }
   let active=null,hint=null,finished=false
   ctx.scale(canvas.width/109,canvas.height/109)
   ctx.lineCap=ctx.lineJoin='round'
@@ -108,6 +115,7 @@ window.Handwriting=(()=>{
    if(!active.points.length||distance(p,active.points.at(-1))>.25)active.points.push(p)
   }
   canvas.onpointerdown=e=>{
+   if(penOnly?.checked&&e.pointerType==='touch')return
    if(active||finished||e.button!==0)return
    canvas.setPointerCapture(e.pointerId)
    active={id:e.pointerId,points:[]}
@@ -135,6 +143,7 @@ window.Handwriting=(()=>{
   update()
   return ()=>{
    finished=true
+   if(penOnly)penOnly.disabled=true
    active=null
    if(!history.length){feedback.textContent='Paper practice · compare your work with the guide.';return}
    update()

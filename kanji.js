@@ -190,10 +190,13 @@ window.K=(()=>{
    <h2>${esc(card.meaning)}</h2>
    ${list.some(c=>c!==character&&name(c)===card.meaning)?'<p>In '+esc(card.example[1])+' · '+esc(card.example[2])+'</p>':''}
    <p>${trace?'Trace from the blue dot. Practice is ungraded.':'Write the kanji. “Check my work” saves your grade and schedules your review.'}</p>
-   <div id="kPaper" class="kBoard kPad ${trace?'':'kBlank'}">${graphic()}<canvas width="420" height="420" aria-label="Practice writing" aria-describedby="kFeedback"></canvas></div>
+   <div class="kWorkspace">
+   <div id="kPaper" class="kBoard kPad ${trace?'':'kBlank'}">${graphic()}<canvas width="1090" height="1090" aria-label="Practice writing" aria-describedby="kFeedback"></canvas></div>
+   <div class="kTools">
    <div id="kFeedback" role="status" aria-live="polite"></div>
    <div id="kGrade" class="row"><button id="kUndo">Undo</button>${btn('Clear','K.write('+trace+')')}${trace?btn('Try from memory','K.write(false)','go'):btn('Check my work','K.reveal()','go')}</div>
-   <p>${btn('Study parts','K.open('+index+',true)','kChip')}</p></div>`)
+   <label class="kPen"><input type="checkbox" id="kPenOnly">Pencil only · ignore finger marks</label>
+   <p>${btn('Study parts','K.open('+index+',true)','kChip')}</p></div></div></div>`)
   finishWriting=window.Handwriting?.attach($('kPaper'),card.types.map(t=>strokes[t]),trace)
   if(!finishWriting){
    const canvas=$('kPaper').querySelector('canvas')

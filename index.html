@@ -84,6 +84,36 @@ button.go:hover,button.on:hover,button.playing:hover{background:#103f36;color:wh
 .kStage select{width:100%;font-size:clamp(13px,3.8vw,16px)}
 .kList input{width:100%;margin-bottom:10px}
 @media(max-width:720px){.kTiles{grid-template-columns:repeat(5,1fr)}.kPair{display:block}.kBoard{max-width:220px}.kCenter{margin-bottom:14px}}
+.kWorkspace{display:grid;gap:12px;align-items:start}
+.kWorkspace .kPad{width:100%;max-width:min(520px,57vh);margin:0 auto}
+.kWorkspace .kTools{min-width:0}
+.kTools p{margin:12px 0 0}
+.kPen{display:none;align-items:center;justify-content:center;gap:10px;min-height:48px;cursor:pointer}
+.kPen input{width:22px;height:22px;accent-color:#17574b}
+@media(any-pointer:coarse){
+ .kPen{display:flex}
+ #kStudy button,.kStage button,.kStage select,.kList .kChip{min-height:48px}
+ .kStage{grid-template-columns:48px minmax(0,1fr) 48px}
+ .kStage select{font-size:16px}
+}
+@media(min-width:721px){
+ .kTiles button{font-size:30px}
+ .kWorkspace{grid-template-columns:minmax(0,1.45fr) minmax(250px,1fr);gap:22px}
+ .kWorkspace .kPad{max-width:min(550px,60vh)}
+ .kWorkspace #kFeedback{margin-top:0;font-size:16px;max-height:26vh;overflow:auto}
+ .kPair .kBoard{width:min(100%,390px)}
+}
+@media(min-width:721px) and (orientation:portrait) and (max-width:1024px){
+ .kWorkspace{grid-template-columns:1fr}
+ .kWorkspace .kPad{max-width:min(560px,47vh)}
+ .kWorkspace #kFeedback{max-height:15vh}
+}
+@media(min-width:721px) and (max-height:850px){
+ header{padding-block:10px}
+ #kStudy{padding:14px 20px}
+ #kStudy .drillTop{margin:0;padding:0}
+ .kWorkspace .kPad{max-width:55vh}
+}
 </style>
 <header><strong><i>日</i> Hibi <small> / Everyday Japanese</small></strong><nav id="nav"></nav></header><main><div id="notice"></div><div id="app"></div><div id="playback" role="status"></div></main>
 <script>
