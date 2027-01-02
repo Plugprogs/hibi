@@ -1,7 +1,7 @@
-const cacheName='hibi-japanese-v26'
+const cacheName='hibi-japanese-v27'
 const recordings=['./audio.js?v=11','./word-audio.js?v=11','./kanji-audio.js?v=11']
 const files=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png',...recordings,
-  './kanji-data.js','./kanji-usage.js','./handwriting.js','./kanji.js','./voices.js?v=11','./voice-samples.js?v=11','./kanji-extension.js','./mastery.js','./reader.js','./fsrs.js','./mnemonics.js','./extra-audio.js?v=11','./sources.html','./FSRS-LICENSE.txt',...Array.from({length:36},(_,i)=>'./speech/'+i+'.js?v=11')]
+  './kanji-data.js','./kanji-usage.js','./handwriting.js','./kanji.js','./kanji-extension.js','./mastery.js','./reader.js','./fsrs.js','./mnemonics.js','./extra-audio.js?v=11','./sources.html','./FSRS-LICENSE.txt',...Array.from({length:36},(_,i)=>'./speech/'+i+'.js?v=11')]
 self.addEventListener('install', event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(files)).then(()=>self.skipWaiting()))
 })

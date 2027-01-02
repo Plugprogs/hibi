@@ -261,7 +261,6 @@ window.K=(()=>{
    <progress value="${n}" max="2138" aria-label="Kanji studied"></progress>
    <div class="row">${sessionButton()}${d?btn('Review due · '+d,'K.review()'):''}
    ${i<0?'All 2,138 written':btn((n?'Continue':'Start')+' · '+list[i]+' →','K.open('+i+')')}</div></section>
-   <div class="row">${btn("Compare voices","show(8)")}</div>
    ${window.Reader.entry()}
    <section class="kList">
    <div class="row kPhases">${[0,50,100,150].map((j,i)=>btn(["Foundations","Everyday reading","Intermediate","Advanced"][i],"K.stage("+j+")","kChip")).join("")}</div>
