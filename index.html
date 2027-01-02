@@ -158,6 +158,8 @@ button.go:hover,button.on:hover,button.playing:hover{background:#103f36;color:wh
 .kEntry b{font-size:21px}
 .kHear{vertical-align:middle;padding:8px;min-width:44px;min-height:44px;margin:0 4px}
 .kHear svg{position:static;display:block;width:22px;height:22px;opacity:1}
+.kListen{display:flex;gap:4px;align-items:center}
+@media(max-width:540px){.kListen{flex-direction:column}.kEntry{gap:7px}}
 .kFull .kSummary{height:100%;display:grid;align-content:center;justify-items:center}
 .kFull #kGrade small{display:block;font-size:13px}
 .kFull .kWriteHead>div{flex:1}
@@ -1209,6 +1211,8 @@ function playJapanese(key,reading,rate,button,recording,done){
  if(!clip)return fallback()
  try{
   const audio=sound.audio=new Audio('data:audio/mpeg;base64,'+clip)
+  audio.preservesPitch=true
+  if('webkitPreservesPitch' in audio)audio.webkitPreservesPitch=true
   audio.playbackRate=rate
   audio.onended=()=>finish()
   audio.onerror=fallback
@@ -1256,4 +1260,4 @@ function checkWeek(w){show(3);$('week'+w).scrollIntoView()}
 show(5)
 if(authHost&&location.search&&new URLSearchParams(location.search).has('state'))finishSignIn()
 else if(token)syncNow()
-</script><script defer src="./audio.js?v=9"></script><script defer src="./kanji-data.js"></script><script defer src="./kanji-usage.js"></script><script defer src="./kanji-extension.js"></script><script defer src="./fsrs.js"></script><script defer src="./mastery.js"></script><script defer src="./mnemonics.js"></script><script defer src="./reader.js"></script><script defer src="./handwriting.js"></script><script defer src="./word-audio.js?v=9"></script><script defer src="./kanji-audio.js?v=9"></script><script defer src="./kanji.js"></script><script defer src="./extra-audio.js"></script></html>
+</script><script defer src="./audio.js?v=10"></script><script defer src="./kanji-data.js"></script><script defer src="./kanji-usage.js"></script><script defer src="./kanji-extension.js"></script><script defer src="./fsrs.js"></script><script defer src="./mastery.js"></script><script defer src="./mnemonics.js"></script><script defer src="./reader.js"></script><script defer src="./handwriting.js"></script><script defer src="./word-audio.js?v=10"></script><script defer src="./kanji-audio.js?v=9"></script><script defer src="./kanji.js"></script><script defer src="./extra-audio.js?v=10"></script></html>

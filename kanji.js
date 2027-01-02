@@ -86,20 +86,20 @@ window.K=(()=>{
   const example=words.findIndex(v=>v.line)
   const line=words[example]?.line
   return `<div class="kUsage"><h3>Everyday Japanese</h3>
-   ${words.slice(0,5).map((v,i)=>`<div class="kEntry">${speaker(i)}<div><b lang="ja">${esc(v.word)}</b>　${esc(v.kana)}<br>${esc(v.meaning)}</div>${btn('Write '+character,'K.word('+i+')','kChip')}</div>`).join('')}
+   ${words.slice(0,5).map((v,i)=>`<div class="kEntry"><div class="kListen">${speaker(i)}<button class="kChip" aria-label="Hear ${esc(v.word)} slowly" onclick="K.listen(${i},this,false,.76)">Slow</button></div><div><b lang="ja">${esc(v.word)}</b>　${esc(v.kana)}<br>${esc(v.meaning)}</div>${btn('Write '+character,'K.word('+i+')','kChip')}</div>`).join('')}
    ${line?`<div class="box">${speaker(example,true)} <span lang="ja">${esc(line.ja)}</span><br>${esc(line.en)}</div>`:''}</div>`
  }
  function speaker(i,sentence=false){
   return `<button aria-label="Hear ${sentence?'sentence':'word'}" class="kHear" onclick="K.listen(${i},this,${sentence})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/></svg></button>`
  }
- function listen(i,button,sentence){
+ function listen(i,button,sentence,rate=1){
   const v=usage(character)[i]
   stopTrack()
   if(sentence){
    const ja=v.line.ja
    return playJapanese(ja,ja,1,button,window.kanjiAudio?.[ja])
   }
-  playReading(v.word,v.kana,button)
+  playReading(v.word,v.kana,button,rate)
  }
  function word(i){
   wordIndex=i
