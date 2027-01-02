@@ -8,7 +8,7 @@ window.Voices=(()=>{
   ['一つください。','ひとつください。','hitotsu kudasai','One, please.','kanjiAudio','一つください。']
  ]
  const studio=[
-  ['jf_alpha','Alpha','Kokoro · Current'],
+  ['jf_alpha','Alpha','Kokoro · Recording'],
   ['jf_gongitsune','Gongitsune','Kokoro'],
   ['jf_tebukuro','Tebukuro','Kokoro'],
   ['jm_kumo','Kumo','Kokoro'],
@@ -25,7 +25,8 @@ window.Voices=(()=>{
  function choices(){
   const list=studio.concat(devices)
   const choice=list.find(v=>v[0]===favorite)
-  return `<small role="status">${choice?'Favourite · <b>'+esc(choice[1])+'</b> · '+(saved?'Saved on this device':'This session only'):'Save a favourite to remember your choice.'} Study audio stays the same.</small>
+  return `<small>Study audio · ${navigator.onLine!==false&&nanamiVoice()?'Microsoft Nanami Online, with recordings as backup':'Recordings (Nanami Online unavailable here)'}</small>
+    <small role="status">${choice?'Favourite · <b>'+esc(choice[1])+'</b> · '+(saved?'Saved on this device':'This session only'):'Save a favourite to remember your choice.'} Favourites are for comparison only.</small>
     ${studio.map(row).join('')}
     <h3>Japanese voices on this device</h3>
     ${devices.length?'<small>Volume may vary. Some voices need an internet connection.</small>': '<small>No Japanese voices detected. You can still compare the five recordings above.</small>'}
@@ -58,7 +59,11 @@ window.Voices=(()=>{
   try{localStorage.setItem(key,favorite);saved=true}catch{saved=false}
   $('voiceChoices').innerHTML=choices()
  }
- window.speechSynthesis?.addEventListener?.('voiceschanged',()=>{if(page===8)refresh()})
+ const update=()=>{if(page===8)refresh()}
+ window.speechSynthesis?.addEventListener?.('voiceschanged',update)
+ window.addEventListener('online',update)
+ window.addEventListener('offline',update)
+ japaneseVoices()
  return {home,listen,pick,select(i){index=i;show(8)},speed(r){rate=r;show(8)}}
 })()
 if(location.hash==='#voices'||page===8)show(8)

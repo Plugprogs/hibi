@@ -1184,6 +1184,9 @@ function playWord(index,button){
 function japaneseVoices(){
  return (window.speechSynthesis?.getVoices?.()||[]).filter(v=>/^ja(?:[-_]|$)/i.test(v.lang))
 }
+function nanamiVoice(){
+ return japaneseVoices().find(v=>/^Microsoft Nanami Online \(Natural\)(?: - |$)/i.test(v.name))
+}
 function playJapanese(key,reading,rate,button,recording,done,preview){
  const previous=currentSound
  clearTimeout(playbackTimer)
@@ -1203,34 +1206,50 @@ function playJapanese(key,reading,rate,button,recording,done,preview){
   if(done){if(failed)stopTrack();else done()}
   if(failed)playbackTimer=setTimeout(()=>status.textContent='',5500)
  }
+ function speak(voice,onFailure){
+  const u=sound.speech=new SpeechSynthesisUtterance(reading)
+  u.voice=voice
+  u.lang='ja-JP';u.rate=rate
+  u.onend=()=>{if(sound.speech===u)finish()}
+  u.onerror=()=>{if(sound.speech===u)onFailure()}
+  window.speechSynthesis.speak(u)
+ }
  function fallback(){
   if(currentSound!==sound||sound.speech)return
   try{
    if(preview&&!preview.device)return finish('Sample unavailable. Reload online to try again.')
-   const synth=window.speechSynthesis
    const voices=japaneseVoices()
-   const voice=preview?voices.find(v=>v.voiceURI===preview.device.voiceURI&&v.name===preview.device.name):voices[0]
+   const voice=preview?voices.find(v=>v.voiceURI===preview.device.voiceURI&&v.name===preview.device.name):((window.navigator?.onLine!==false&&nanamiVoice())||voices[0])
    if(!voice)return finish('Japanese voice unavailable. Reload online or install a Japanese voice.')
-   const u=sound.speech=new SpeechSynthesisUtterance(reading)
-
-   u.voice=voice
-   u.lang='ja-JP';u.rate=rate
-   u.onend=()=>finish()
-   u.onerror=()=>finish(true)
-   synth.speak(u)
+   speak(voice,()=>finish(true))
   }catch{finish(true)}
  }
  const clip=preview?recording:recording||window.hibiAudio?.[key]
- if(!clip)return fallback()
- try{
-  const audio=sound.audio=new Audio('data:audio/mpeg;base64,'+clip)
-  audio.preservesPitch=true
-  if('webkitPreservesPitch' in audio)audio.webkitPreservesPitch=true
-  audio.playbackRate=rate
-  audio.onended=()=>finish()
-  audio.onerror=fallback
-  audio.play()?.catch(fallback)
- }catch{fallback()}
+ function recorded(){
+  if(currentSound!==sound||sound.audio)return
+  sound.speech=null
+  if(!clip)return fallback()
+  const failed=()=>sound.triedNanami?finish(true):fallback()
+  try{
+   const audio=sound.audio=new Audio('data:audio/mpeg;base64,'+clip)
+   audio.preservesPitch=true
+   if('webkitPreservesPitch' in audio)audio.webkitPreservesPitch=true
+   audio.playbackRate=rate
+   audio.onended=()=>finish()
+   audio.onerror=failed
+   audio.play()?.catch(failed)
+  }catch{failed()}
+ }
+ if(!preview&&clip&&window.navigator?.onLine!==false){
+  try{
+   const preferred=nanamiVoice()
+   if(preferred){
+    sound.triedNanami=true
+    return speak(preferred,recorded)
+   }
+  }catch{}
+ }
+ recorded()
 }
 function course(){return `<section><em>12-week intensive · 6 days a week</em><h1>Course map</h1>
 <p>Start here if you read kana and know basic greetings. If kana slows you down, spend ten minutes daily reading the word list aloud and copying its readings. Use a Japanese keyboard for typing.</p>
