@@ -69,7 +69,8 @@ window.K=(()=>{
    <details><summary>How to study and review</summary>
    <p>Tap a part to see its strokes. The dictionary radical is the part used to look up a kanji. Other parts can suggest a sound or a meaning. Memory cues are visual reminders.</p>
    <p>Say the meaning and a reading. Trace the shape and try writing it from memory. A dot marks where the kana ending starts. Words may use another reading.</p>
-   <p>Check your attempt against the model. “Again” brings it back in 10 minutes. Successful recalls increase the gap from one day to as much as 60 days. Three successful scheduled attempts reach level 3.</p></details></section>
+   <p>The pad checks shape, direction and order after each stroke. Green strokes match the model. Red strokes need another look. The blue dot marks where to start the dashed guide. Use Undo to retry.</p>
+   <p>Choose your own review result. “Again” brings it back in 10 minutes. Successful recalls increase the gap from one day to as much as 60 days. Three successful scheduled attempts reach level 3.</p></details></section>
    <section class="kList"><h2>Explore all 500</h2><p>Green means studied. Peach means due.</p>
    <input type="search" aria-label="Search kanji" placeholder="Kanji, meaning, kana or part" oninput="K.search(this.value)">
    <div id="kGroups">${browse()}</div></section>
@@ -156,19 +157,30 @@ window.K=(()=>{
    ${family.length?'<h3>Find '+character+' in</h3><div class="row">'+links(family)+'</div>':''}
    <div class="drillTop">${i?btn('← Previous','K.open('+(i-1)+')'):''}${i<499?btn('Next kanji →','K.open('+(i+1)+')'):''}</div>`)
  }
+ let finishWriting
  function write(trace){
   display(`<div class="kCenter"><em>${trace?'Trace the strokes':reviewing?'Review from memory':'Write from memory'}</em>
    <h2>${esc(card.meaning)}</h2>
    ${list.some(c=>c!==character&&name(c)===card.meaning)?'<p>In '+esc(card.example[1])+' · '+esc(card.example[2])+'</p>':''}
-   <p>${trace?'Follow the faint lines, then try without the guide.':'Say a reading and write the kanji. Use the pad or paper.'}</p>
-   <div id="kPaper" class="kBoard kPad ${trace?'':'kBlank'}">${graphic()}<canvas width="420" height="420" aria-label="Practice writing" onpointerdown="ink(event)" onpointermove="ink(event)"></canvas></div>
-   <div id="kGrade" class="row">${btn('Clear','K.write('+trace+')')}${trace?btn('Try from memory','K.write(false)','go'):btn('Check my work','K.reveal()','go')}</div>
+   <p>${trace?'Trace from the blue dot.':'Say a reading and write the kanji.'} Lift after each stroke for feedback.</p>
+   <div id="kPaper" class="kBoard kPad ${trace?'':'kBlank'}">${graphic()}<canvas width="420" height="420" aria-label="Practice writing" aria-describedby="kFeedback"></canvas></div>
+   <div id="kFeedback" role="status" aria-live="polite"></div>
+   <div id="kGrade" class="row"><button id="kUndo">Undo</button>${btn('Clear','K.write('+trace+')')}${trace?btn('Try from memory','K.write(false)','go'):btn('Check my work','K.reveal()','go')}</div>
    <p>${btn('Study parts','K.open('+index+',true)','kChip')}</p></div>`)
+  finishWriting=window.Handwriting?.attach($('kPaper'),card.types.map(t=>strokes[t]),trace)
+  if(!finishWriting){
+   const canvas=$('kPaper').querySelector('canvas')
+   canvas.onpointerdown=canvas.onpointermove=ink
+   $('kUndo').hidden=true
+   $('kFeedback').textContent='Automatic checking unavailable. Reload online to update the app.'
+  }
  }
  function reveal(){
+  finishWriting?.()
   $('kPaper').classList.remove('kBlank')
   $('kGrade').innerHTML=`<div><h2>${character} · ${card.reading}</h2><p>${card.parts.map(p=>esc(partName(p))).join(' + ')}</p>
-   <p>Compare your strokes with the guide. Did you recall the shape and reading?</p>
+   <p>Did you recall the shape and reading? The checker is approximate, so choose your own result.</p>
+   <p>${btn('Try again','K.write(false)')}${btn('Trace','K.write(true)')}</p>
    <div class="row">${btn('Again · 10 min','K.grade(false)')}${btn('Got it','K.grade(true)','go')}</div></div>`
  }
  function review(){

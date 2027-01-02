@@ -69,6 +69,11 @@ button.go:hover,button.on:hover,button.playing:hover{background:#103f36;color:wh
 .kBoard svg,.kBoard canvas{position:absolute;inset:0;opacity:1;width:100%;height:100%}
 .kBoard canvas{touch-action:none;cursor:crosshair}
 .kPad svg{opacity:.22}.kBlank svg{visibility:hidden}
+#kFeedback{max-width:520px;margin:10px auto;padding:10px;background:#eff5ee;border-radius:12px;font-size:15px}
+#kFeedback div{color:#92361d}
+#kFeedback div:last-child{font-weight:600}
+#kUndo:disabled{opacity:.5;cursor:default}
+.kPad canvas{user-select:none;-webkit-touch-callout:none}
 .kCenter{text-align:center}.kCenter .row{justify-content:center}
 .kChip{font-size:15px;padding:8px 10px}.kChip[aria-pressed=true]{outline:2px solid #17574b}
 .kChip b{display:inline-block;border-bottom:4px solid var(--tone);font-size:20px;margin-right:6px}
@@ -1139,4 +1144,4 @@ function checkWeek(w){show(3);$('week'+w).scrollIntoView()}
 show(5)
 if(authHost&&location.search&&new URLSearchParams(location.search).has('state'))finishSignIn()
 else if(token)syncNow()
-</script><script defer src="./audio.js?v=7"></script><script defer src="./kanji-data.js"></script><script defer src="./kanji.js"></script><script async src="./word-audio.js"></script></html>
+</script><script defer src="./audio.js?v=7"></script><script defer src="./kanji-data.js"></script><script defer src="./handwriting.js"></script><script defer src="./kanji.js"></script><script async src="./word-audio.js"></script></html>
